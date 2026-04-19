@@ -6,7 +6,14 @@ This work investigates the application of Graph Neural Networks (GNNs) to node c
 Additionally, the study considers explainability in GNNs, focusing on methods that identify which nodes, edges, or features contribute most to model decisions, improving interpretability and transparency.
 
 # Installation
+
+## Requirements
 ```bash
 pip install poetry==2.3.4
 poetry install
+```
+
+## Pre-commit Hooks
+```bash
+pre-commit install
 ```
