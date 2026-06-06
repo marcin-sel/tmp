@@ -19,14 +19,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
 
+from src.config import DROPOUT_GRID, HIDDEN_GRID, TRAIN
 from src.data import PROJECT_ROOT, get_graph, get_planetoid_graph
 from src.training_utils import evaluate, train_model
 
 FIGURES_DIR = PROJECT_ROOT / "figures"
 DATASETS = {"processed": get_graph, "planetoid": get_planetoid_graph}
-
-HIDDEN_GRID = [16, 32, 64, 128]
-DROPOUT_GRID = [0.3, 0.5, 0.7]
 
 
 def main() -> None:
@@ -34,7 +32,7 @@ def main() -> None:
     parser.add_argument("--model", default="gcn")
     parser.add_argument("--dataset", choices=list(DATASETS), default="planetoid")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--lr", type=float, default=0.01)
+    parser.add_argument("--lr", type=float, default=TRAIN.lr)
     args = parser.parse_args()
 
     FIGURES_DIR.mkdir(exist_ok=True)
@@ -47,8 +45,13 @@ def main() -> None:
     for i, hidden in enumerate(HIDDEN_GRID):
         for j, dropout in enumerate(DROPOUT_GRID):
             module = train_model(
-                args.model, graph, num_classes,
-                seed=args.seed, hidden=hidden, dropout=dropout, lr=args.lr,
+                args.model,
+                graph,
+                num_classes,
+                seed=args.seed,
+                hidden=hidden,
+                dropout=dropout,
+                lr=args.lr,
             )
             metrics = evaluate(module, graph)
             val_grid[i, j] = metrics["val_acc"]
@@ -58,9 +61,11 @@ def main() -> None:
             )
             if metrics["val_acc"] > best["val_acc"]:
                 best = {
-                    "hidden": hidden, "dropout": dropout,
+                    "hidden": hidden,
+                    "dropout": dropout,
                     "val_acc": metrics["val_acc"],
-                    "test_acc": metrics["test_acc"], "test_f1": metrics["test_f1"],
+                    "test_acc": metrics["test_acc"],
+                    "test_f1": metrics["test_f1"],
                 }
 
     print(
@@ -71,8 +76,12 @@ def main() -> None:
     # Sensitivity heatmap (validation accuracy across the grid).
     plt.figure(figsize=(5.5, 4.5))
     sns.heatmap(
-        val_grid, annot=True, fmt=".3f", cmap="viridis",
-        xticklabels=DROPOUT_GRID, yticklabels=HIDDEN_GRID,
+        val_grid,
+        annot=True,
+        fmt=".3f",
+        cmap="viridis",
+        xticklabels=DROPOUT_GRID,
+        yticklabels=HIDDEN_GRID,
     )
     plt.xlabel("dropout")
     plt.ylabel("hidden size")

@@ -1,0 +1,15 @@
+{
+  "dataset": "processed",
+  "class_weights": true,
+  "seeds": [
+    0
+  ],
+  "metrics": {
+    "mlp": {
+      "acc_mean": 0.8620689655172413,
+      "acc_std": 0.0,
+      "f1_mean": 0.8615952568239126,
+      "f1_std": 0.0
+    }
+  }
+}

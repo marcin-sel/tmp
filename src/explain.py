@@ -19,20 +19,62 @@ import argparse
 import matplotlib
 
 matplotlib.use("Agg")
+import json
+
 import matplotlib.pyplot as plt
 import networkx as nx
 import torch
-from torch_geometric.explain import Explainer, GNNExplainer
+from torch_geometric.explain import DummyExplainer, Explainer, GNNExplainer
 from torch_geometric.explain.metric import fidelity
 from torch_geometric.utils import k_hop_subgraph
 
-from src.data import CLASS_NAMES, PROJECT_ROOT, get_graph, get_planetoid_graph, load_payload
+from src.config import EXPLAIN
+from src.data import (
+    PROJECT_ROOT,
+    get_graph,
+    get_planetoid_graph,
+    load_payload,
+)
 from src.training_utils import train_model
 
 FIGURES_DIR = PROJECT_ROOT / "figures"
+RESULTS_DIR = PROJECT_ROOT / "results"
 DATASETS = {"processed": get_graph, "planetoid": get_planetoid_graph}
 SHORT_NAMES = ["Experimental", "Type 1", "Type 2"]
 CLASS_COLORS = ["#4C72B0", "#DD8452", "#55A868"]
+
+
+def make_explainer(model, algorithm):
+    """Wrap a model + an explanation algorithm into a node-level Explainer."""
+    return Explainer(
+        model=model,
+        algorithm=algorithm,
+        explanation_type="model",
+        node_mask_type="attributes",
+        edge_mask_type="object",
+        model_config=dict(
+            mode="multiclass_classification",
+            task_level="node",
+            return_type="raw",
+        ),
+    )
+
+
+def evaluate_explainer(explainer, graph, nodes, threshold):
+    """Average fidelity (+/-) and explanation size over several nodes."""
+    fid_pos, fid_neg, n_edges = [], [], []
+    for node_idx in nodes:
+        explanation = explainer(graph.x, graph.edge_index, index=node_idx)
+        fp, fn = fidelity(explainer, explanation)
+        fid_pos.append(float(fp))
+        fid_neg.append(float(fn))
+        n_edges.append(int((explanation.edge_mask > threshold).sum()))
+    n = len(nodes)
+    return {
+        "fidelity_pos": sum(fid_pos) / n,
+        "fidelity_neg": sum(fid_neg) / n,
+        "important_edges": sum(n_edges) / n,
+    }
 
 
 def pick_nodes(graph, pred, k=3):
@@ -71,19 +113,35 @@ def plot_subgraph(graph, explanation, node_idx, path):
     pos = nx.spring_layout(g, seed=0, k=0.9)
 
     plt.figure(figsize=(6.5, 5.5))
-    nx.draw_networkx_nodes(g, pos, node_color=node_colors, node_size=sizes,
-                           edgecolors="black", linewidths=[2 if i == target else 0.5
-                                                           for i in range(subset.size(0))])
+    nx.draw_networkx_nodes(
+        g,
+        pos,
+        node_color=node_colors,
+        node_size=sizes,
+        edgecolors="black",
+        linewidths=[2 if i == target else 0.5 for i in range(subset.size(0))],
+    )
     nx.draw_networkx_edges(
-        g, pos, width=[0.5 + 4 * g[u][v]["weight"] for u, v in g.edges()],
-        alpha=0.6, edge_color="gray", arrows=True, arrowsize=8,
+        g,
+        pos,
+        width=[0.5 + 4 * g[u][v]["weight"] for u, v in g.edges()],
+        alpha=0.6,
+        edge_color="gray",
+        arrows=True,
+        arrowsize=8,
     )
     pred_name = SHORT_NAMES[int(graph.y[node_idx])]
-    handles = [plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=c,
-                          markersize=9, label=n) for c, n in zip(CLASS_COLORS, SHORT_NAMES)]
+    handles = [
+        plt.Line2D(
+            [0], [0], marker="o", color="w", markerfacecolor=c, markersize=9, label=n
+        )
+        for c, n in zip(CLASS_COLORS, SHORT_NAMES)
+    ]
     plt.legend(handles=handles, fontsize=8, loc="best")
-    plt.title(f"Influential subgraph for node {node_idx} (class: {pred_name})\n"
-              "thicker edge = more important citation")
+    plt.title(
+        f"Influential subgraph for node {node_idx} (class: {pred_name})\n"
+        "thicker edge = more important citation"
+    )
     plt.axis("off")
     plt.tight_layout()
     plt.savefig(path, dpi=150)
@@ -96,7 +154,8 @@ def main() -> None:
     parser.add_argument("--dataset", choices=list(DATASETS), default="processed")
     parser.add_argument("--model", default="gcn")
     parser.add_argument("--nodes", nargs="*", type=int, default=None)
-    parser.add_argument("--epochs", type=int, default=200)
+    parser.add_argument("--epochs", type=int, default=EXPLAIN.epochs)
+    parser.add_argument("--eval-nodes", type=int, default=EXPLAIN.n_eval_nodes)
     args = parser.parse_args()
 
     FIGURES_DIR.mkdir(exist_ok=True)
@@ -112,18 +171,7 @@ def main() -> None:
     nodes = args.nodes if args.nodes else pick_nodes(graph, pred)
     print(f"Explaining nodes: {nodes}")
 
-    explainer = Explainer(
-        model=model,
-        algorithm=GNNExplainer(epochs=args.epochs),
-        explanation_type="model",
-        node_mask_type="attributes",
-        edge_mask_type="object",
-        model_config=dict(
-            mode="multiclass_classification",
-            task_level="node",
-            return_type="raw",
-        ),
-    )
+    explainer = make_explainer(model, GNNExplainer(epochs=args.epochs))
 
     # Optional human-readable feature names (only for our processed dataset).
     feat_labels = None
@@ -153,6 +201,35 @@ def main() -> None:
             path=str(feat_path), feat_labels=feat_labels, top_k=15
         )
         print(f"  saved {feat_path}")
+
+    # --- Quality evaluation: GNNExplainer vs a random baseline ---
+    # Average fidelity and explanation size over several correctly-classified
+    # nodes. fidelity+ high = the highlighted part is necessary; fidelity- low =
+    # it is sufficient. A good explainer should clearly beat the random one.
+    eval_nodes = [
+        n
+        for n in graph.test_mask.nonzero(as_tuple=True)[0].tolist()
+        if pred[n] == graph.y[n]
+    ][: args.eval_nodes]
+    print(f"\n=== Explanation quality over {len(eval_nodes)} nodes ===")
+    methods = {
+        "GNNExplainer": make_explainer(model, GNNExplainer(epochs=args.epochs)),
+        "Random (baseline)": make_explainer(model, DummyExplainer()),
+    }
+    report = {}
+    for name, expl in methods.items():
+        m = evaluate_explainer(expl, graph, eval_nodes, EXPLAIN.edge_threshold)
+        report[name] = m
+        print(
+            f"  {name:<20} fidelity+={m['fidelity_pos']:.3f}  "
+            f"fidelity-={m['fidelity_neg']:.3f}  "
+            f"avg important edges={m['important_edges']:.1f}"
+        )
+
+    RESULTS_DIR.mkdir(exist_ok=True)
+    path = RESULTS_DIR / f"explainability_{args.dataset}.json"
+    path.write_text(json.dumps({"dataset": args.dataset, "methods": report}, indent=2))
+    print(f"saved {path}")
 
 
 if __name__ == "__main__":

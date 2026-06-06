@@ -79,7 +79,11 @@ class GAT(nn.Module):
         super().__init__()
         self.conv1 = GATConv(in_channels, hidden_channels, heads=heads, dropout=dropout)
         self.conv2 = GATConv(
-            hidden_channels * heads, out_channels, heads=1, concat=False, dropout=dropout
+            hidden_channels * heads,
+            out_channels,
+            heads=1,
+            concat=False,
+            dropout=dropout,
         )
         self.dropout = dropout
 
@@ -156,7 +160,9 @@ class MLP(nn.Module):
         x = self.lin2(x)
         return x  # raw logits, shape [num_nodes, out_channels]
 
-    def embeddings(self, x: torch.Tensor, edge_index: torch.Tensor = None) -> torch.Tensor:
+    def embeddings(
+        self, x: torch.Tensor, edge_index: torch.Tensor = None
+    ) -> torch.Tensor:
         """Hidden node representation (output of the first layer) — for t-SNE."""
         return F.relu(self.lin1(x))
 

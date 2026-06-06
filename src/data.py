@@ -37,8 +37,8 @@ PLANETOID_ROOT = PROJECT_ROOT / "data" / "planetoid"
 # In the raw data labels are 1/2/3; the prep notebook stores ``y = label_id - 1``.
 CLASS_NAMES = [
     "Diabetes Mellitus, Experimental",  # y == 0
-    "Diabetes Mellitus Type 1",          # y == 1
-    "Diabetes Mellitus Type 2",          # y == 2
+    "Diabetes Mellitus Type 1",  # y == 1
+    "Diabetes Mellitus Type 2",  # y == 2
 ]
 
 _MISSING_MSG = (

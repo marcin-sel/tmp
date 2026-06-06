@@ -12,6 +12,7 @@ import torch
 from lightning.pytorch.callbacks import EarlyStopping, ModelCheckpoint
 from sklearn.metrics import f1_score
 
+from src.config import TRAIN
 from src.datamodule import PubMedDataModule
 from src.trainer import NodeClassifier
 
@@ -21,12 +22,13 @@ def train_model(
     graph,
     num_classes: int,
     seed: int = 0,
-    hidden: int = 64,
+    hidden: int = TRAIN.hidden,
     dropout: float | None = None,
-    lr: float = 0.01,
-    weight_decay: float = 5e-4,
-    epochs: int = 200,
-    patience: int = 40,
+    lr: float = TRAIN.lr,
+    weight_decay: float = TRAIN.weight_decay,
+    epochs: int = TRAIN.epochs,
+    patience: int = TRAIN.patience,
+    class_weights: "torch.Tensor | None" = None,
 ) -> NodeClassifier:
     """Train one model on ``graph`` and return the fitted module (eval mode).
 
@@ -49,6 +51,7 @@ def train_model(
         num_classes=num_classes,
         lr=lr,
         weight_decay=weight_decay,
+        class_weights=class_weights,
     )
 
     checkpoint = ModelCheckpoint(
@@ -73,7 +76,12 @@ def train_model(
     trainer.fit(module, datamodule=datamodule)
 
     # Restore the best-validation weights, then switch to eval mode.
-    best = NodeClassifier.load_from_checkpoint(checkpoint.best_model_path)
+    # class_weights is excluded from saved hyperparameters (it is a tensor), so
+    # we re-supply it here; otherwise the loss's weight buffer would be missing
+    # and the state_dict would not match.
+    best = NodeClassifier.load_from_checkpoint(
+        checkpoint.best_model_path, class_weights=class_weights
+    )
     best.eval()
     return best
 

@@ -14,7 +14,6 @@ Figures are written to ``figures/``.
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 
 import matplotlib
 
@@ -67,8 +66,12 @@ def main() -> None:
 
     plt.figure(figsize=(5.5, 4.5))
     sns.heatmap(
-        cm, annot=True, fmt="d", cmap="Blues",
-        xticklabels=SHORT_NAMES, yticklabels=SHORT_NAMES,
+        cm,
+        annot=True,
+        fmt="d",
+        cmap="Blues",
+        xticklabels=SHORT_NAMES,
+        yticklabels=SHORT_NAMES,
     )
     plt.xlabel("Predicted")
     plt.ylabel("True")
@@ -83,15 +86,17 @@ def main() -> None:
     n = emb.shape[0]
     rng = np.random.default_rng(args.seed)
     idx = rng.choice(n, size=min(args.tsne_sample, n), replace=False)
-    coords = TSNE(n_components=2, init="pca", perplexity=30, random_state=args.seed).fit_transform(
-        emb[idx]
-    )
+    coords = TSNE(
+        n_components=2, init="pca", perplexity=30, random_state=args.seed
+    ).fit_transform(emb[idx])
     y_idx = graph.y[idx].cpu().numpy()
 
     plt.figure(figsize=(6, 5))
     for c in range(num_classes):
         sel = y_idx == c
-        plt.scatter(coords[sel, 0], coords[sel, 1], s=6, alpha=0.6, label=SHORT_NAMES[c])
+        plt.scatter(
+            coords[sel, 0], coords[sel, 1], s=6, alpha=0.6, label=SHORT_NAMES[c]
+        )
     plt.legend(markerscale=2, fontsize=9)
     plt.title(f"t-SNE of {args.model.upper()} embeddings ({args.dataset})")
     plt.xticks([])

@@ -1,0 +1,15 @@
+{
+  "dataset": "planetoid",
+  "methods": {
+    "GNNExplainer": {
+      "fidelity_pos": 0.4666666666666667,
+      "fidelity_neg": 0.0,
+      "important_edges": 386.26666666666665
+    },
+    "Random (baseline)": {
+      "fidelity_pos": 0.13333333333333333,
+      "fidelity_neg": 0.26666666666666666,
+      "important_edges": 79750.46666666666
+    }
+  }
+}
