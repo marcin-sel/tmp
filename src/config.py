@@ -7,7 +7,7 @@ per-run via the scripts' command-line flags.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -40,8 +40,8 @@ DROPOUT_GRID = [0.3, 0.5, 0.7]
 class ExplainConfig:
     """Defaults for the explainability evaluation."""
 
-    epochs: int = 200          # GNNExplainer optimisation steps
-    n_eval_nodes: int = 20     # nodes used to average fidelity/sparsity
+    epochs: int = 200  # GNNExplainer optimisation steps
+    n_eval_nodes: int = 20  # nodes used to average fidelity/sparsity
     edge_threshold: float = 0.1  # mask value above which an edge counts as "important"
 
 
