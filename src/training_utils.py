@@ -8,7 +8,9 @@ with its best-validation weights restored, ready for evaluation/inspection.
 from __future__ import annotations
 
 import lightning as L
+import torch
 from lightning.pytorch.callbacks import EarlyStopping, ModelCheckpoint
+from sklearn.metrics import f1_score
 
 from src.datamodule import PubMedDataModule
 from src.trainer import NodeClassifier
@@ -20,20 +22,33 @@ def train_model(
     num_classes: int,
     seed: int = 0,
     hidden: int = 64,
+    dropout: float | None = None,
+    lr: float = 0.01,
+    weight_decay: float = 5e-4,
     epochs: int = 200,
     patience: int = 40,
 ) -> NodeClassifier:
-    """Train one model on ``graph`` and return the fitted module (eval mode)."""
+    """Train one model on ``graph`` and return the fitted module (eval mode).
+
+    ``hidden``/``dropout``/``lr``/``weight_decay`` expose the main
+    hyperparameters so this helper can be reused for tuning.
+    """
     L.seed_everything(seed, workers=True)
+
+    model_kwargs = {
+        "in_channels": graph.num_node_features,
+        "hidden_channels": hidden,
+        "out_channels": num_classes,
+    }
+    if dropout is not None:
+        model_kwargs["dropout"] = dropout
 
     module = NodeClassifier(
         model_name=model_name,
-        model_kwargs={
-            "in_channels": graph.num_node_features,
-            "hidden_channels": hidden,
-            "out_channels": num_classes,
-        },
+        model_kwargs=model_kwargs,
         num_classes=num_classes,
+        lr=lr,
+        weight_decay=weight_decay,
     )
 
     checkpoint = ModelCheckpoint(
@@ -61,3 +76,18 @@ def train_model(
     best = NodeClassifier.load_from_checkpoint(checkpoint.best_model_path)
     best.eval()
     return best
+
+
+@torch.no_grad()
+def evaluate(module: NodeClassifier, graph) -> dict:
+    """Return accuracy and macro-F1 of ``module`` on each split of ``graph``."""
+    module.eval()
+    pred = module.model(graph.x, graph.edge_index).argmax(dim=1)
+    out = {}
+    for split in ("train", "val", "test"):
+        mask = getattr(graph, f"{split}_mask")
+        y_true = graph.y[mask].cpu().numpy()
+        y_pred = pred[mask].cpu().numpy()
+        out[f"{split}_acc"] = float((y_pred == y_true).mean())
+        out[f"{split}_f1"] = float(f1_score(y_true, y_pred, average="macro"))
+    return out

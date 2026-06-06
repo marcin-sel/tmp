@@ -133,6 +133,15 @@ The two regimes together give the key takeaway of this project:
 Additional diagnostics (confusion matrix, per-class F1, and a t-SNE projection of
 the learned embeddings) are in `figures/` and discussed in the presentation.
 
+### 4.5 Hyperparameter sensitivity
+
+We grid-searched the GCN's hidden size ({16, 32, 64, 128}) and dropout
+({0.3, 0.5, 0.7}) on the low-label split, selecting by **validation** accuracy.
+The best configuration (hidden 32, dropout 0.7) reached **0.772** test accuracy,
+a small gain over the default (hidden 64, dropout 0.5; 0.766). Validation
+accuracy stayed within a narrow band (≈0.76–0.78) across the whole grid, so the
+model is **not very sensitive** to these choices (`figures/tuning_gcn_planetoid.png`).
+
 ## 5. Explainability
 
 We use PyG's **`GNNExplainer`** on a trained GCN to answer, for individual
