@@ -130,8 +130,17 @@ The two regimes together give the key takeaway of this project:
 > **With many labels, informative features are enough and the graph adds little
 > (Setup A). With few labels, the graph is decisive (Setup B).**
 
-Additional diagnostics (confusion matrix, per-class F1, and a t-SNE projection of
-the learned embeddings) are in `figures/` and discussed in the presentation.
+Additional diagnostics below.
+
+![t-SNE of GraphSAGE embeddings, coloured by class](figures/tsne_sage_processed.png)
+
+*Figure 1. t-SNE of the learned node embeddings (GraphSAGE, Setup A). The three
+topics form largely separated clusters.*
+
+![Confusion matrix](figures/confusion_sage_processed.png)
+
+*Figure 2. Confusion matrix on the test set. The main confusion is between
+Type 1 and Type 2 diabetes; the "Experimental" class is separated most cleanly.*
 
 ### 4.5 Hyperparameter sensitivity
 
@@ -140,7 +149,12 @@ We grid-searched the GCN's hidden size ({16, 32, 64, 128}) and dropout
 The best configuration (hidden 32, dropout 0.7) reached **0.772** test accuracy,
 a small gain over the default (hidden 64, dropout 0.5; 0.766). Validation
 accuracy stayed within a narrow band (≈0.76–0.78) across the whole grid, so the
-model is **not very sensitive** to these choices (`figures/tuning_gcn_planetoid.png`).
+model is **not very sensitive** to these choices.
+
+![Hyperparameter sensitivity heatmap](figures/tuning_gcn_planetoid.png)
+
+*Figure 3. Validation accuracy of GCN across hidden size and dropout (low-label
+split). Performance is stable across the grid.*
 
 ## 5. Explainability
 
@@ -155,7 +169,12 @@ sufficient — both are good). Figures are in `figures/`.
 **Feature-level example (node 4, "Experimental").** The most important words are
 `rat`, `hepat(ic)`, `liver`, `anim(al)`, `effect`, `treatment` — exactly the
 vocabulary of animal/experimental diabetes studies. The model's reasoning is
-medically sensible (`figures/explain_node4_features.png`).
+medically sensible.
+
+![Feature importance for node 4](figures/explain_node4_features.png)
+
+*Figure 4. Top features for node 4 ("Experimental"): the highlighted words are
+typical of animal/experimental studies.*
 
 **The explanations mirror the two regimes (a nice consistency check):**
 
@@ -164,9 +183,15 @@ medically sensible (`figures/explain_node4_features.png`).
   agrees with Section 4.1: when labels are plentiful the graph adds little.
 - *Label-scarce (Setup B, public split):* explanations become **graph-driven** —
   many citations are important (≈20–40 edges) and the influential neighbours are
-  predominantly of the **same class** as the target (see
-  `figures/explain_node18737_subgraph.png`). This agrees with Section 4.2–4.3:
-  when labels are scarce the model leans on the (homophilous) graph.
+  predominantly of the **same class** as the target. This agrees with
+  Section 4.2–4.3: when labels are scarce the model leans on the (homophilous)
+  graph.
+
+![Influential subgraph for node 18737](figures/explain_node18737_subgraph.png)
+
+*Figure 5. Influential 2-hop subgraph for a node in the low-label setting
+(thicker edge = more important citation). The influential neighbours are mostly
+of the same class as the target node.*
 
 So the explanations are not only locally plausible but also globally consistent
 with the quantitative results. (Graph-specific methods: E. Tużnik; feature

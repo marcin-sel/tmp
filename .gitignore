@@ -20,3 +20,6 @@ checkpoints/
 .DS_Store
 .vscode/
 .idea/
+
+# Intermediate report build artifact
+REPORT.html
