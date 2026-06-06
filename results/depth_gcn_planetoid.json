@@ -1,0 +1,31 @@
+{
+  "model": "gcn",
+  "dataset": "planetoid",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "results": [
+    {
+      "num_layers": 1,
+      "acc_mean": 0.725,
+      "acc_std": 0.0008164965809277267
+    },
+    {
+      "num_layers": 2,
+      "acc_mean": 0.7673333333333333,
+      "acc_std": 0.003399346342395193
+    },
+    {
+      "num_layers": 3,
+      "acc_mean": 0.753,
+      "acc_std": 0.0029439202887759515
+    },
+    {
+      "num_layers": 4,
+      "acc_mean": 0.7466666666666667,
+      "acc_std": 0.009177266598624145
+    }
+  ]
+}
