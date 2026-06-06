@@ -24,6 +24,7 @@ def train_model(
     seed: int = 0,
     hidden: int = TRAIN.hidden,
     dropout: float | None = None,
+    num_layers: int | None = None,
     lr: float = TRAIN.lr,
     weight_decay: float = TRAIN.weight_decay,
     epochs: int = TRAIN.epochs,
@@ -44,6 +45,8 @@ def train_model(
     }
     if dropout is not None:
         model_kwargs["dropout"] = dropout
+    if num_layers is not None:
+        model_kwargs["num_layers"] = num_layers
 
     module = NodeClassifier(
         model_name=model_name,

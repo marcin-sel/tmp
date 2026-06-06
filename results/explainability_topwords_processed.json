@@ -1,0 +1,38 @@
+{
+  "Experimental": [
+    "w-increas",
+    "w-rat",
+    "w-effect",
+    "w-treatment",
+    "w-nerv",
+    "w-decreas",
+    "w-control",
+    "w-activ",
+    "w-anim",
+    "w-normal"
+  ],
+  "Type 1": [
+    "w-1",
+    "w-disord",
+    "w-control",
+    "w-age",
+    "w-relat",
+    "w-complet",
+    "w-design",
+    "w-clinic",
+    "w-young",
+    "w-dure"
+  ],
+  "Type 2": [
+    "w-2",
+    "w-patient",
+    "w-glucos",
+    "w-trial",
+    "w-risk",
+    "w-fast",
+    "w-3",
+    "w-type",
+    "w-insulin",
+    "w-weight"
+  ]
+}

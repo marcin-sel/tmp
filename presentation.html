@@ -333,6 +333,28 @@
   </div>
 </section>
 
+<!-- 17b WORDS PER CLASS -->
+<section class="slide">
+  <h2>What words define each class?</h2>
+  <p>Aggregating GNNExplainer's feature importance across many papers (the dataset
+  ships word names) reveals the vocabulary behind each topic:</p>
+  <div class="cards">
+    <div class="cardbox" style="border-top:4px solid #4C72B0">
+      <h3 style="color:#4C72B0">Experimental</h3>
+      <p>rat · animal · treatment · effect · nerve · normal</p>
+    </div>
+    <div class="cardbox" style="border-top:4px solid #DD8452">
+      <h3 style="color:#c2662e">Type 1</h3>
+      <p>young · age · disorder · clinical · related · design</p>
+    </div>
+    <div class="cardbox" style="border-top:4px solid #55A868">
+      <h3 style="color:#3d8f54">Type 2</h3>
+      <p>glucose · insulin · weight · patient · risk · fasting</p>
+    </div>
+  </div>
+  <div class="key"><b>Medically coherent &amp; discriminative:</b> animal-study words for <i>Experimental</i>, young/early-onset words for <i>Type 1</i>, and glucose/insulin/weight for <i>Type 2</i> — the model learned genuinely meaningful, topic-specific signals.</div>
+</section>
+
 <!-- 18 EXPLAIN QUALITY -->
 <section class="slide">
   <h2>Are the explanations trustworthy?</h2>
