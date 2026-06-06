@@ -13,7 +13,7 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch_geometric.nn import GATConv, GCNConv
+from torch_geometric.nn import GATConv, GCNConv, SAGEConv
 
 
 class GCN(nn.Module):
@@ -91,5 +91,63 @@ class GAT(nn.Module):
         return x  # raw logits, shape [num_nodes, out_channels]
 
 
+class GraphSAGE(nn.Module):
+    """A 2-layer GraphSAGE network for node classification.
+
+    GraphSAGE aggregates each node's neighbourhood (here with the default mean
+    aggregator) and combines it with the node's own representation. It is a
+    useful third point of comparison next to GCN and GAT.
+    """
+
+    def __init__(
+        self,
+        in_channels: int,
+        hidden_channels: int,
+        out_channels: int,
+        dropout: float = 0.5,
+    ):
+        super().__init__()
+        self.conv1 = SAGEConv(in_channels, hidden_channels)
+        self.conv2 = SAGEConv(hidden_channels, out_channels)
+        self.dropout = dropout
+
+    def forward(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
+        x = self.conv1(x, edge_index)
+        x = F.relu(x)
+        x = F.dropout(x, p=self.dropout, training=self.training)
+        x = self.conv2(x, edge_index)
+        return x  # raw logits, shape [num_nodes, out_channels]
+
+
+class MLP(nn.Module):
+    """Feature-only baseline: a plain 2-layer MLP that **ignores the graph**.
+
+    It classifies each node from its features alone (no message passing), so
+    comparing it against the GNNs shows how much the citation structure actually
+    contributes. ``edge_index`` is accepted but unused, so this model is a
+    drop-in for the same training pipeline.
+    """
+
+    def __init__(
+        self,
+        in_channels: int,
+        hidden_channels: int,
+        out_channels: int,
+        dropout: float = 0.5,
+    ):
+        super().__init__()
+        self.lin1 = nn.Linear(in_channels, hidden_channels)
+        self.lin2 = nn.Linear(hidden_channels, out_channels)
+        self.dropout = dropout
+
+    def forward(self, x: torch.Tensor, edge_index: torch.Tensor = None) -> torch.Tensor:
+        x = self.lin1(x)
+        x = F.relu(x)
+        x = F.dropout(x, p=self.dropout, training=self.training)
+        x = self.lin2(x)
+        return x  # raw logits, shape [num_nodes, out_channels]
+
+
 # Convenient name -> class mapping, handy for config-driven training.
-MODELS = {"gcn": GCN, "gat": GAT}
+# "mlp" is the (graph-free) baseline; the rest are GNNs.
+MODELS = {"mlp": MLP, "gcn": GCN, "gat": GAT, "sage": GraphSAGE}
