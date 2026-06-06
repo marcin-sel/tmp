@@ -15,6 +15,7 @@ import argparse
 import lightning as L
 from lightning.pytorch.callbacks import EarlyStopping, ModelCheckpoint
 
+from src.config import TRAIN
 from src.data import get_graph
 from src.datamodule import PubMedDataModule
 from src.models import MODELS
@@ -24,11 +25,11 @@ from src.trainer import NodeClassifier
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train a GNN on PubMed.")
     parser.add_argument("--model", choices=list(MODELS), default="gcn")
-    parser.add_argument("--hidden", type=int, default=64)
-    parser.add_argument("--epochs", type=int, default=200)
-    parser.add_argument("--lr", type=float, default=0.01)
-    parser.add_argument("--weight-decay", type=float, default=5e-4)
-    parser.add_argument("--patience", type=int, default=30)
+    parser.add_argument("--hidden", type=int, default=TRAIN.hidden)
+    parser.add_argument("--epochs", type=int, default=TRAIN.epochs)
+    parser.add_argument("--lr", type=float, default=TRAIN.lr)
+    parser.add_argument("--weight-decay", type=float, default=TRAIN.weight_decay)
+    parser.add_argument("--patience", type=int, default=TRAIN.patience)
     args = parser.parse_args()
 
     # Load the graph once to read its shape (features / classes).

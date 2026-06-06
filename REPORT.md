@@ -208,6 +208,25 @@ typical of animal/experimental studies.*
 (thicker edge = more important citation). The influential neighbours are mostly
 of the same class as the target node.*
 
+**Quality of the explanations.** We average two metrics over 15 correctly
+classified nodes and compare GNNExplainer against a random-mask baseline.
+*Fidelity⁺* is the fraction of nodes whose prediction changes when the
+highlighted part is removed (higher = more necessary); we also report the average
+number of "important" edges (mask > 0.1) as a sparsity measure.
+
+| Dataset | Method | Fidelity⁺ | Important edges |
+|---------|--------|-----------|-----------------|
+| Setup A (processed) | GNNExplainer | **0.67** | **5.5** |
+| Setup A (processed) | Random baseline | 0.40 | 39,907 |
+| Setup B (planetoid) | GNNExplainer | **0.47** | **386** |
+| Setup B (planetoid) | Random baseline | 0.13 | 79,750 |
+
+On both datasets GNNExplainer is **more faithful** (higher fidelity⁺) and
+**vastly sparser** (orders of magnitude fewer important edges) than random, so
+the explanations are meaningful rather than accidental. The label-rich setting
+yields much smaller explanations (≈5 edges) than the label-scarce one (≈386),
+again mirroring how much the model relies on the graph.
+
 So the explanations are not only locally plausible but also globally consistent
 with the quantitative results. (Graph-specific methods: E. Tużnik; feature
 importance: M. Seliga.)

@@ -19,13 +19,13 @@ The models will be evaluated using:
 Accuracy provides an overall measure of correctness, while F1-score accounts for potential class imbalance and offers a more robust evaluation.
 
 ## Experiments
-The experiments will involve training and evaluating selected GNN architectures (e.g., GCN, GAT). The performance of these models will be compared against the baseline model that uses only node features. 
+The experiments will involve training and evaluating selected GNN architectures (e.g., GCN, GAT). The performance of these models will be compared against the baseline model that uses only node features.
 Additionally, explainability methods will be applied to ensure interpretability and transparency. Main focus will be on graph-specific explainability techniques that identify a subgraph of influential nodes and edges.
 
 
 ## Baseline
 
-The baseline models for this project are node feature only based classifiers. 
+The baseline models for this project are node feature only based classifiers.
 Results will also be compared to the results published in the cited literature.
 
 ## References
@@ -55,4 +55,3 @@ Results will also be compared to the results published in the cited literature.
 3. [ ] Explainability analysis – 10.06
 4. [ ] Prepare final report and presentation – 15.06
 5. [ ] Presentation – 16.06
-
