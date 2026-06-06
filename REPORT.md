@@ -131,6 +131,13 @@ When labels are scarce, the model cannot learn enough from features alone and th
 citation structure becomes essential — message passing lets each node borrow
 evidence from its neighbours.
 
+**Comparison with the literature.** This low-label setting is exactly the one
+used by Kipf & Welling (2017), who report ≈0.790 accuracy for GCN on PubMed. Our
+GCN reaches 0.767 ± 0.003 with a compact 2-layer model and no dataset-specific
+tuning, which is in line with their result. GAT performs on par with GCN here
+(0.747); GAT is more sensitive to its hyperparameters and is commonly reported as
+roughly comparable to GCN on PubMed rather than clearly better.
+
 ### 4.3 Why the graph helps: homophily
 
 The PubMed graph has an **edge homophily of 0.80**: ~80% of citations connect
@@ -170,6 +177,15 @@ model is **not very sensitive** to these choices.
 
 *Figure 3. Validation accuracy of GCN across hidden size and dropout (low-label
 split). Performance is stable across the grid.*
+
+### 4.6 Class imbalance (weighted loss)
+
+The classes are mildly imbalanced (4,103 / 7,875 / 7,739 nodes). We tried an
+inverse-frequency **class-weighted** cross-entropy for GCN (Setup A). It traded a
+negligible amount of accuracy for a small macro-F1 gain — 0.8410 macro-F1
+(0.8465 acc) vs 0.8397 (0.8472 acc) unweighted — i.e. slightly fairer treatment
+of the smaller class, as expected for a mild imbalance. Weighting is available
+via `--class-weights`.
 
 ## 5. Explainability
 
@@ -244,6 +260,25 @@ importance: M. Seliga.)
   medically plausible at the word level.
 - **Confusion analysis:** the hardest distinction is Type 1 vs Type 2 diabetes;
   the "Experimental" class is the smallest and slightly harder overall.
+
+## 7. Limitations and future work
+
+- **One dataset.** All experiments use PubMed-Diabetes. The conclusions about
+  label availability and homophily would be stronger if confirmed on other
+  citation graphs (e.g. Cora, CiteSeer) with different homophily levels.
+- **Shallow, lightly tuned models.** We use compact 2-layer networks and a small
+  hyperparameter grid. Deeper models, more aggregation variants, or proper tuning
+  (e.g. Optuna, as in the thesis code) could shift the rankings — though the
+  sensitivity analysis suggests gains would be modest.
+- **Transductive only.** GraphSAGE is used transductively; its inductive
+  capability (predicting on unseen nodes/graphs) is not evaluated.
+- **Explanation fidelity is moderate.** GNNExplainer beats a random baseline but
+  its absolute fidelity is not very high; comparing additional explainers
+  (PGExplainer, attention-based) and reporting more explanation metrics would
+  strengthen the interpretability analysis.
+- **Results are averaged over 3 seeds**, which captures variance but a larger
+  number of seeds would tighten the confidence in small differences (e.g. GAT
+  vs GraphSAGE).
 
 ## References
 

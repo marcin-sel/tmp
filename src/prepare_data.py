@@ -10,7 +10,6 @@ it once makes the whole pipeline reproducible from scratch.
 
 from __future__ import annotations
 
-import os
 import urllib.request
 import zipfile
 
@@ -108,12 +107,16 @@ def process() -> None:
 
     # Stratified 70/15/15 split (preserves class proportions).
     train_idx, temp_idx = train_test_split(
-        nodes_df.index, test_size=(1 - TRAIN_RATIO),
-        random_state=SEED, stratify=nodes_df["label_id"],
+        nodes_df.index,
+        test_size=(1 - TRAIN_RATIO),
+        random_state=SEED,
+        stratify=nodes_df["label_id"],
     )
     valid_idx, test_idx = train_test_split(
-        temp_idx, test_size=TEST_RATIO / (TEST_RATIO + VALID_RATIO),
-        random_state=SEED, stratify=nodes_df.loc[temp_idx, "label_id"],
+        temp_idx,
+        test_size=TEST_RATIO / (TEST_RATIO + VALID_RATIO),
+        random_state=SEED,
+        stratify=nodes_df.loc[temp_idx, "label_id"],
     )
 
     x = torch.tensor(nodes_df[feature_names].values, dtype=torch.float32)
@@ -132,20 +135,35 @@ def process() -> None:
         m[list(index)] = True
         return m
 
-    train_mask, val_mask, test_mask = mask_for(train_idx), mask_for(valid_idx), mask_for(test_idx)
+    train_mask, val_mask, test_mask = (
+        mask_for(train_idx),
+        mask_for(valid_idx),
+        mask_for(test_idx),
+    )
     node_ids = nodes_df["node"].astype(str).tolist()
 
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     payload = {
-        "x": x, "y": y, "edge_index": edge_index,
-        "train_mask": train_mask, "val_mask": val_mask, "test_mask": test_mask,
-        "paper_ids": node_ids, "feature_names": feature_names,
+        "x": x,
+        "y": y,
+        "edge_index": edge_index,
+        "train_mask": train_mask,
+        "val_mask": val_mask,
+        "test_mask": test_mask,
+        "paper_ids": node_ids,
+        "feature_names": feature_names,
         "class_ids": [int(k) - 1 for k in CLASS_MAP],
     }
     torch.save(payload, PROCESSED_DIR / "pubmed_graph.pt")
 
-    pyg = Data(x=x, edge_index=edge_index, y=y,
-               train_mask=train_mask, val_mask=val_mask, test_mask=test_mask)
+    pyg = Data(
+        x=x,
+        edge_index=edge_index,
+        y=y,
+        train_mask=train_mask,
+        val_mask=val_mask,
+        test_mask=test_mask,
+    )
     pyg.node_id = node_ids
     torch.save(pyg, PROCESSED_DIR / "pubmed_graph_pyg.pt")
     print(f"Saved processed tensors to {PROCESSED_DIR}")
