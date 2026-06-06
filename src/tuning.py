@@ -11,6 +11,7 @@ the grid, which shows how sensitive the model is to these choices.
 from __future__ import annotations
 
 import argparse
+import json
 
 import matplotlib
 
@@ -25,6 +26,7 @@ from src.training_utils import evaluate, train_model
 
 FIGURES_DIR = PROJECT_ROOT / "figures"
 DATASETS = {"processed": get_graph, "planetoid": get_planetoid_graph}
+RESULTS_DIR = PROJECT_ROOT / "results"
 
 
 def main() -> None:
@@ -33,14 +35,17 @@ def main() -> None:
     parser.add_argument("--dataset", choices=list(DATASETS), default="planetoid")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--lr", type=float, default=TRAIN.lr)
+    parser.add_argument("--num-layers", type=int, default=2)
     args = parser.parse_args()
 
     FIGURES_DIR.mkdir(exist_ok=True)
+    RESULTS_DIR.mkdir(exist_ok=True)
     graph = DATASETS[args.dataset]()
     num_classes = int(graph.y.max().item()) + 1
 
     val_grid = np.zeros((len(HIDDEN_GRID), len(DROPOUT_GRID)))
     best = {"val_acc": -1.0}
+    records = []  # full grid, saved to JSON
 
     for i, hidden in enumerate(HIDDEN_GRID):
         for j, dropout in enumerate(DROPOUT_GRID):
@@ -51,27 +56,46 @@ def main() -> None:
                 seed=args.seed,
                 hidden=hidden,
                 dropout=dropout,
+                num_layers=args.num_layers,
                 lr=args.lr,
             )
             metrics = evaluate(module, graph)
             val_grid[i, j] = metrics["val_acc"]
+            rec = {
+                "hidden": hidden,
+                "dropout": dropout,
+                "num_layers": args.num_layers,
+                "val_acc": metrics["val_acc"],
+                "test_acc": metrics["test_acc"],
+                "test_f1": metrics["test_f1"],
+            }
+            records.append(rec)
             print(
                 f"  hidden={hidden:<3} dropout={dropout}  "
                 f"val_acc={metrics['val_acc']:.4f}  test_acc={metrics['test_acc']:.4f}"
             )
             if metrics["val_acc"] > best["val_acc"]:
-                best = {
-                    "hidden": hidden,
-                    "dropout": dropout,
-                    "val_acc": metrics["val_acc"],
-                    "test_acc": metrics["test_acc"],
-                    "test_f1": metrics["test_f1"],
-                }
+                best = rec
 
     print(
         f"\nBest by validation: hidden={best['hidden']}, dropout={best['dropout']}"
         f"  ->  test_acc={best['test_acc']:.4f}, test_f1={best['test_f1']:.4f}"
     )
+
+    # Save the full grid + best config (point 1: search results were not saved).
+    res_path = RESULTS_DIR / f"tuning_{args.model}_{args.dataset}.json"
+    res_path.write_text(
+        json.dumps(
+            {
+                "model": args.model,
+                "dataset": args.dataset,
+                "best": best,
+                "grid": records,
+            },
+            indent=2,
+        )
+    )
+    print(f"saved {res_path}")
 
     # Sensitivity heatmap (validation accuracy across the grid).
     plt.figure(figsize=(5.5, 4.5))

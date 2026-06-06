@@ -28,7 +28,7 @@ from torch_geometric.explain import DummyExplainer, Explainer, GNNExplainer
 from torch_geometric.explain.metric import fidelity
 from torch_geometric.utils import k_hop_subgraph
 
-from src.config import EXPLAIN
+from src.config import EXPLAIN, TRAIN
 from src.data import (
     PROJECT_ROOT,
     get_graph,
@@ -75,6 +75,37 @@ def evaluate_explainer(explainer, graph, nodes, threshold):
         "fidelity_neg": sum(fid_neg) / n,
         "important_edges": sum(n_edges) / n,
     }
+
+
+def top_feature_names(node_mask, feat_labels, k=8):
+    """Most important input features for one explanation, as human-readable names."""
+    importance = node_mask.abs().sum(dim=0)  # aggregate over nodes -> per-feature
+    idx = importance.topk(min(k, importance.numel())).indices.tolist()
+    return [feat_labels[i] if feat_labels else f"feature {i}" for i in idx]
+
+
+def top_words_per_class(explainer, graph, nodes, feat_labels, num_classes, k=10):
+    """Aggregate feature importance over `nodes`, grouped by true class.
+
+    Tells us, in words, what drives each topic — possible because the original
+    dataset ships feature (word) names.
+    """
+    import torch
+
+    agg = {c: torch.zeros(len(feat_labels)) for c in range(num_classes)}
+    seen = {c: 0 for c in range(num_classes)}
+    for n in nodes:
+        ex = explainer(graph.x, graph.edge_index, index=n)
+        c = int(graph.y[n])
+        agg[c] += ex.node_mask.abs().sum(dim=0).cpu()
+        seen[c] += 1
+    out = {}
+    for c in range(num_classes):
+        if seen[c] == 0:
+            continue
+        idx = agg[c].topk(min(k, len(feat_labels))).indices.tolist()
+        out[SHORT_NAMES[c]] = [feat_labels[i] for i in idx]
+    return out
 
 
 def pick_nodes(graph, pred, k=3):
@@ -156,13 +187,25 @@ def main() -> None:
     parser.add_argument("--nodes", nargs="*", type=int, default=None)
     parser.add_argument("--epochs", type=int, default=EXPLAIN.epochs)
     parser.add_argument("--eval-nodes", type=int, default=EXPLAIN.n_eval_nodes)
+    # Hyperparameters of the model being explained (match the tuned config).
+    parser.add_argument("--hidden", type=int, default=TRAIN.hidden)
+    parser.add_argument("--dropout", type=float, default=None)
+    parser.add_argument("--num-layers", type=int, default=2)
     args = parser.parse_args()
 
     FIGURES_DIR.mkdir(exist_ok=True)
     graph = DATASETS[args.dataset]()
     num_classes = int(graph.y.max().item()) + 1
 
-    module = train_model(args.model, graph, num_classes, seed=0)
+    module = train_model(
+        args.model,
+        graph,
+        num_classes,
+        seed=0,
+        hidden=args.hidden,
+        dropout=args.dropout,
+        num_layers=args.num_layers,
+    )
     model = module.model
 
     with torch.no_grad():
@@ -201,6 +244,9 @@ def main() -> None:
             path=str(feat_path), feat_labels=feat_labels, top_k=15
         )
         print(f"  saved {feat_path}")
+        if feat_labels:
+            words = top_feature_names(explanation.node_mask, feat_labels, k=8)
+            print(f"  top words: {', '.join(words)}")
 
     # --- Quality evaluation: GNNExplainer vs a random baseline ---
     # Average fidelity and explanation size over several correctly-classified
@@ -230,6 +276,19 @@ def main() -> None:
     path = RESULTS_DIR / f"explainability_{args.dataset}.json"
     path.write_text(json.dumps({"dataset": args.dataset, "methods": report}, indent=2))
     print(f"saved {path}")
+
+    # --- What do the important features mean? Top words per class ---
+    # Only when feature (word) names are available (our processed dataset).
+    if feat_labels:
+        print("\n=== Top words per class (GNNExplainer) ===")
+        per_class = top_words_per_class(
+            methods["GNNExplainer"], graph, eval_nodes, feat_labels, num_classes
+        )
+        for cls, words in per_class.items():
+            print(f"  {cls:<34} {', '.join(words)}")
+        words_path = RESULTS_DIR / f"explainability_topwords_{args.dataset}.json"
+        words_path.write_text(json.dumps(per_class, indent=2))
+        print(f"saved {words_path}")
 
 
 if __name__ == "__main__":

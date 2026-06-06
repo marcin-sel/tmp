@@ -1,4 +1,10 @@
-"""GNN model definitions for node classification (GCN, GAT).
+"""GNN model definitions for node classification (GCN, GAT, GraphSAGE) + an MLP
+baseline.
+
+All models are **depth-configurable** via ``num_layers`` (default 2, the classic
+setting), so one can easily study how the number of message-passing layers
+affects performance. Each model also exposes ``embeddings()`` (the penultimate
+representation) for visualisation (t-SNE).
 
 These are *node-level* models: they take the whole graph (node features ``x`` and
 the edges ``edge_index``) and output one class score per node. This matches our
@@ -16,55 +22,77 @@ import torch.nn.functional as F
 from torch_geometric.nn import GATConv, GCNConv, SAGEConv
 
 
-class GCN(nn.Module):
-    """A 2-layer Graph Convolutional Network for node classification.
+def _layer_dims(
+    in_channels: int, hidden_channels: int, out_channels: int, num_layers: int
+):
+    """[in, hidden, ..., hidden, out] with ``num_layers`` entries in the chain."""
+    return [in_channels] + [hidden_channels] * (num_layers - 1) + [out_channels]
 
-    Parameters
-    ----------
-    in_channels : number of input features per node (500 for PubMed).
-    hidden_channels : size of the hidden representation.
-    out_channels : number of classes (3 for PubMed).
-    dropout : dropout probability applied between the two layers.
+
+class _StackedConv(nn.Module):
+    """Shared skeleton: a stack of ``num_layers`` graph-conv layers.
+
+    Subclasses only provide ``_make_conv`` (how to build one layer) and the
+    activation. Between layers: activation + dropout; the final layer outputs raw
+    class logits. With ``num_layers=1`` it is a single conv straight to the
+    classes.
     """
+
+    activation = staticmethod(F.relu)
 
     def __init__(
         self,
         in_channels: int,
         hidden_channels: int,
         out_channels: int,
+        num_layers: int = 2,
         dropout: float = 0.5,
     ):
         super().__init__()
-        self.conv1 = GCNConv(in_channels, hidden_channels)
-        self.conv2 = GCNConv(hidden_channels, out_channels)
         self.dropout = dropout
+        self.convs = nn.ModuleList()
+        dims = _layer_dims(in_channels, hidden_channels, out_channels, num_layers)
+        for a, b in zip(dims[:-1], dims[1:]):
+            self.convs.append(self._make_conv(a, b))
+
+    def _make_conv(self, in_dim: int, out_dim: int):  # pragma: no cover - overridden
+        raise NotImplementedError
 
     def forward(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
-        x = self.conv1(x, edge_index)
-        x = F.relu(x)
-        x = F.dropout(x, p=self.dropout, training=self.training)
-        x = self.conv2(x, edge_index)
+        for i, conv in enumerate(self.convs):
+            x = conv(x, edge_index)
+            if i < len(self.convs) - 1:
+                x = self.activation(x)
+                x = F.dropout(x, p=self.dropout, training=self.training)
         return x  # raw logits, shape [num_nodes, out_channels]
 
     def embeddings(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
-        """Hidden node representation (output of the first layer) — for t-SNE."""
-        return F.relu(self.conv1(x, edge_index))
+        """Penultimate node representation (input to the final layer) — for t-SNE."""
+        for conv in self.convs[:-1]:
+            x = self.activation(conv(x, edge_index))
+        return x
+
+
+class GCN(_StackedConv):
+    """Graph Convolutional Network (Kipf & Welling, 2017)."""
+
+    def _make_conv(self, in_dim, out_dim):
+        return GCNConv(in_dim, out_dim)
+
+
+class GraphSAGE(_StackedConv):
+    """GraphSAGE with the mean aggregator (Hamilton et al., 2017)."""
+
+    def _make_conv(self, in_dim, out_dim):
+        return SAGEConv(in_dim, out_dim)
 
 
 class GAT(nn.Module):
-    """A 2-layer Graph Attention Network for node classification.
+    """Graph Attention Network (Veličković et al., 2018), depth-configurable.
 
-    The first layer uses ``heads`` parallel attention heads whose outputs are
-    concatenated; the second layer averages a single head down to the class
-    logits.
-
-    Parameters
-    ----------
-    in_channels : number of input features per node.
-    hidden_channels : hidden size *per attention head*.
-    out_channels : number of classes.
-    heads : number of attention heads in the first layer.
-    dropout : dropout applied to features and inside the attention.
+    The first ``num_layers - 1`` layers use ``heads`` attention heads whose
+    outputs are concatenated; the final layer averages a single head down to the
+    class logits.
     """
 
     def __init__(
@@ -72,72 +100,63 @@ class GAT(nn.Module):
         in_channels: int,
         hidden_channels: int,
         out_channels: int,
+        num_layers: int = 2,
         heads: int = 8,
         dropout: float = 0.6,
     ):
         super().__init__()
-        self.conv1 = GATConv(in_channels, hidden_channels, heads=heads, dropout=dropout)
-        self.conv2 = GATConv(
-            hidden_channels * heads,
-            out_channels,
-            heads=1,
-            concat=False,
-            dropout=dropout,
-        )
         self.dropout = dropout
+        self.convs = nn.ModuleList()
+        if num_layers == 1:
+            self.convs.append(
+                GATConv(
+                    in_channels, out_channels, heads=1, concat=False, dropout=dropout
+                )
+            )
+        else:
+            self.convs.append(
+                GATConv(in_channels, hidden_channels, heads=heads, dropout=dropout)
+            )
+            for _ in range(num_layers - 2):
+                self.convs.append(
+                    GATConv(
+                        hidden_channels * heads,
+                        hidden_channels,
+                        heads=heads,
+                        dropout=dropout,
+                    )
+                )
+            self.convs.append(
+                GATConv(
+                    hidden_channels * heads,
+                    out_channels,
+                    heads=1,
+                    concat=False,
+                    dropout=dropout,
+                )
+            )
 
     def forward(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
-        x = F.dropout(x, p=self.dropout, training=self.training)
-        x = self.conv1(x, edge_index)
-        x = F.elu(x)
-        x = F.dropout(x, p=self.dropout, training=self.training)
-        x = self.conv2(x, edge_index)
+        for i, conv in enumerate(self.convs):
+            x = F.dropout(x, p=self.dropout, training=self.training)
+            x = conv(x, edge_index)
+            if i < len(self.convs) - 1:
+                x = F.elu(x)
         return x  # raw logits, shape [num_nodes, out_channels]
 
     def embeddings(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
-        """Hidden node representation (output of the first layer) — for t-SNE."""
-        return F.elu(self.conv1(x, edge_index))
-
-
-class GraphSAGE(nn.Module):
-    """A 2-layer GraphSAGE network for node classification.
-
-    GraphSAGE aggregates each node's neighbourhood (here with the default mean
-    aggregator) and combines it with the node's own representation. It is a
-    useful third point of comparison next to GCN and GAT.
-    """
-
-    def __init__(
-        self,
-        in_channels: int,
-        hidden_channels: int,
-        out_channels: int,
-        dropout: float = 0.5,
-    ):
-        super().__init__()
-        self.conv1 = SAGEConv(in_channels, hidden_channels)
-        self.conv2 = SAGEConv(hidden_channels, out_channels)
-        self.dropout = dropout
-
-    def forward(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
-        x = self.conv1(x, edge_index)
-        x = F.relu(x)
-        x = F.dropout(x, p=self.dropout, training=self.training)
-        x = self.conv2(x, edge_index)
-        return x  # raw logits, shape [num_nodes, out_channels]
-
-    def embeddings(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
-        """Hidden node representation (output of the first layer) — for t-SNE."""
-        return F.relu(self.conv1(x, edge_index))
+        """Penultimate node representation — for t-SNE."""
+        for conv in self.convs[:-1]:
+            x = F.dropout(x, p=self.dropout, training=self.training)
+            x = F.elu(conv(x, edge_index))
+        return x
 
 
 class MLP(nn.Module):
-    """Feature-only baseline: a plain 2-layer MLP that **ignores the graph**.
+    """Feature-only baseline: an MLP that **ignores the graph** (no message passing).
 
-    It classifies each node from its features alone (no message passing), so
-    comparing it against the GNNs shows how much the citation structure actually
-    contributes. ``edge_index`` is accepted but unused, so this model is a
-    drop-in for the same training pipeline.
+    Comparing it against the GNNs shows how much the citation structure adds.
+    ``edge_index`` is accepted but unused, so it drops into the same pipeline.
     """
 
     def __init__(
@@ -145,25 +164,31 @@ class MLP(nn.Module):
         in_channels: int,
         hidden_channels: int,
         out_channels: int,
+        num_layers: int = 2,
         dropout: float = 0.5,
     ):
         super().__init__()
-        self.lin1 = nn.Linear(in_channels, hidden_channels)
-        self.lin2 = nn.Linear(hidden_channels, out_channels)
         self.dropout = dropout
+        self.lins = nn.ModuleList()
+        dims = _layer_dims(in_channels, hidden_channels, out_channels, num_layers)
+        for a, b in zip(dims[:-1], dims[1:]):
+            self.lins.append(nn.Linear(a, b))
 
     def forward(self, x: torch.Tensor, edge_index: torch.Tensor = None) -> torch.Tensor:
-        x = self.lin1(x)
-        x = F.relu(x)
-        x = F.dropout(x, p=self.dropout, training=self.training)
-        x = self.lin2(x)
+        for i, lin in enumerate(self.lins):
+            x = lin(x)
+            if i < len(self.lins) - 1:
+                x = F.relu(x)
+                x = F.dropout(x, p=self.dropout, training=self.training)
         return x  # raw logits, shape [num_nodes, out_channels]
 
     def embeddings(
         self, x: torch.Tensor, edge_index: torch.Tensor = None
     ) -> torch.Tensor:
-        """Hidden node representation (output of the first layer) — for t-SNE."""
-        return F.relu(self.lin1(x))
+        """Penultimate node representation — for t-SNE."""
+        for lin in self.lins[:-1]:
+            x = F.relu(lin(x))
+        return x
 
 
 # Convenient name -> class mapping, handy for config-driven training.

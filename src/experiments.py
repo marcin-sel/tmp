@@ -42,6 +42,12 @@ def main() -> None:
     parser.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
     parser.add_argument("--dataset", choices=list(DATASETS), default="processed")
     parser.add_argument(
+        "--num-layers",
+        type=int,
+        default=2,
+        help="number of conv layers (study depth's effect)",
+    )
+    parser.add_argument(
         "--class-weights",
         action="store_true",
         help="use inverse-frequency class weights in the loss",
@@ -62,7 +68,12 @@ def main() -> None:
         accs, f1s = [], []
         for seed in args.seeds:
             module = train_model(
-                model_name, graph, num_classes, seed=seed, class_weights=weights
+                model_name,
+                graph,
+                num_classes,
+                seed=seed,
+                num_layers=args.num_layers,
+                class_weights=weights,
             )
             metrics = evaluate(module, graph)
             accs.append(metrics["test_acc"])
@@ -93,6 +104,7 @@ def main() -> None:
     RESULTS_DIR.mkdir(exist_ok=True)
     out = {
         "dataset": args.dataset,
+        "num_layers": args.num_layers,
         "class_weights": args.class_weights,
         "seeds": args.seeds,
         "metrics": {
@@ -105,7 +117,11 @@ def main() -> None:
             for m, r in summary.items()
         },
     }
-    suffix = f"{args.dataset}{'_weighted' if args.class_weights else ''}"
+    suffix = args.dataset
+    if args.num_layers != 2:
+        suffix += f"_L{args.num_layers}"
+    if args.class_weights:
+        suffix += "_weighted"
     path = RESULTS_DIR / f"results_{suffix}.json"
     path.write_text(json.dumps(out, indent=2))
     print(f"\nsaved {path}")

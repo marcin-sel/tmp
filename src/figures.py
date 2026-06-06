@@ -25,6 +25,7 @@ import torch
 from sklearn.manifold import TSNE
 from sklearn.metrics import confusion_matrix, f1_score
 
+from src.config import TRAIN
 from src.data import CLASS_NAMES, PROJECT_ROOT, get_graph, get_planetoid_graph
 from src.training_utils import train_model
 
@@ -39,13 +40,26 @@ def main() -> None:
     parser.add_argument("--dataset", choices=list(DATASETS), default="processed")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--tsne-sample", type=int, default=3000)
+    # Hyperparameters — pass the tuned values so the figures match the chosen
+    # configuration instead of always using the defaults.
+    parser.add_argument("--hidden", type=int, default=TRAIN.hidden)
+    parser.add_argument("--dropout", type=float, default=None)
+    parser.add_argument("--num-layers", type=int, default=2)
     args = parser.parse_args()
 
     FIGURES_DIR.mkdir(exist_ok=True)
     graph = DATASETS[args.dataset]()
     num_classes = int(graph.y.max().item()) + 1
 
-    module = train_model(args.model, graph, num_classes, seed=args.seed)
+    module = train_model(
+        args.model,
+        graph,
+        num_classes,
+        seed=args.seed,
+        hidden=args.hidden,
+        dropout=args.dropout,
+        num_layers=args.num_layers,
+    )
     model = module.model
 
     with torch.no_grad():

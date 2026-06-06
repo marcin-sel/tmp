@@ -215,6 +215,13 @@ medically sensible.
 *Figure 4. Top features for node 4 ("Experimental"): the highlighted words are
 typical of animal/experimental studies.*
 
+**Words behind each class.** Aggregating feature importance over many papers
+(the dataset provides word names) gives a readable, class-specific vocabulary:
+*Experimental* → rat, animal, treatment, effect, nerve; *Type 1* → young, age,
+disorder, clinical; *Type 2* → glucose, insulin, weight, patient, risk, fasting.
+These are medically coherent and clearly discriminative
+(`results/explainability_topwords_processed.json`).
+
 **The explanations mirror the two regimes (a nice consistency check):**
 
 - *Label-rich (Setup A, processed split):* explanations are **feature-driven** —
