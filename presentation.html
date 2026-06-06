@@ -157,6 +157,27 @@
   <div class="key"><b>Why split the data?</b> The model learns on the training papers, is tuned on validation papers, and is judged once on test papers it never saw — an honest estimate.</div>
 </section>
 
+<!-- 6b HOW IT WORKS -->
+<section class="slide">
+  <h2>How it all fits together</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1;text-align:center">
+      <img src="figures/pipeline.png" alt="Project pipeline" style="max-height:74vh;border-radius:12px;border:1px solid var(--line);box-shadow:0 10px 30px rgba(2,6,23,.08)">
+    </div>
+    <div class="col">
+      <p>The whole project is one reproducible pipeline:</p>
+      <ul>
+        <li><b>Data</b> — download &amp; preprocess into a graph.</li>
+        <li><b>Models</b> — baseline + three GNNs.</li>
+        <li><b>Train &amp; evaluate</b> — one shared loop, 3 seeds, two label regimes.</li>
+        <li><b>Analysis &amp; "why"</b> — figures, tuning, explainability.</li>
+        <li><b>Outputs</b> — results, report, figures, this deck.</li>
+      </ul>
+      <div class="key"><b>One command</b> reproduces everything: <span style="font-family:monospace">bash reproduce.sh</span></div>
+    </div>
+  </div>
+</section>
+
 <!-- 7 KEY IDEA: TWO REGIMES -->
 <section class="slide">
   <h2>The key experimental idea: two regimes</h2>
