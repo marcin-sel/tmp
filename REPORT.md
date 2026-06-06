@@ -8,6 +8,21 @@
 
 ---
 
+## Abstract
+
+We study Graph Neural Networks (GNNs) for node classification on the
+PubMed-Diabetes citation network, where each publication must be assigned one of
+three diabetes-related topics. We compare a graph-free baseline (an MLP) with
+three GNNs — GCN, GAT, and GraphSAGE — under two labelling regimes, and we use
+`GNNExplainer` to interpret the predictions. Our central finding is that the
+usefulness of the graph depends on label availability: with abundant labels
+(70/15/15 split) the feature-only baseline is already strong (0.86 accuracy) and
+GNNs add little (GraphSAGE best, 0.87), whereas with few labels (the standard
+60-node split) every GNN beats the baseline and GCN leads by ~6 points (0.77 vs
+0.71). A high edge homophily (0.80) explains why message passing helps, and the
+explanations are consistent with the metrics — feature-driven when labels are
+abundant and graph-driven when they are scarce — as well as medically plausible.
+
 ## 1. Introduction
 
 This project studies **Graph Neural Networks (GNNs)** for **node
