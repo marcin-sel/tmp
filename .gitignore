@@ -1,0 +1,22 @@
+# Downloaded datasets (Cora etc.) — re-downloaded automatically, no need to commit
+/data/
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+
+# Lightning training artifacts
+lightning_logs/
+checkpoints/
+*.ckpt
+
+# OS / editor cruft
+.DS_Store
+.vscode/
+.idea/
