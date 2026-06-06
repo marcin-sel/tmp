@@ -20,4 +20,26 @@ little — GCN/GAT do not beat the MLP, and only GraphSAGE edges ahead. This
 motivates also evaluating the low-label regime below, where the graph matters
 more (cf. Kipf & Welling, 2017).
 
-<!-- Setup B (standard Planetoid public split, 60 train nodes) — to be added. -->
+## Setup B — standard Planetoid public split (low-label)
+
+60 train / 500 val / 1000 test nodes.
+
+| Model | Accuracy | Macro-F1 |
+|-------|----------|----------|
+| MLP (baseline, no graph) | 0.7087 ± 0.0045 | 0.7082 ± 0.0058 |
+| GCN  | **0.7673 ± 0.0034** | **0.7653 ± 0.0034** |
+| GAT  | 0.7470 ± 0.0086 | 0.7458 ± 0.0085 |
+| GraphSAGE | 0.7457 ± 0.0026 | 0.7457 ± 0.0025 |
+
+**Takeaway:** with few labels every GNN beats the baseline (GCN by ~6 points).
+The graph is decisive when labelled data is scarce.
+
+## Graph property
+
+Edge homophily = **0.80** (≈80% of citations link papers of the same class),
+which explains why message-passing helps.
+
+## Combined conclusion
+
+Many labels → features suffice, graph adds little (Setup A). Few labels → graph
+is decisive (Setup B).

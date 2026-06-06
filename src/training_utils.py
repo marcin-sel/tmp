@@ -1,0 +1,63 @@
+"""Shared helper to train a single model and hand back the trained module.
+
+Used by the figure/explainability scripts (and handy in notebooks) so they do
+not each re-implement the training loop. Returns the fitted ``NodeClassifier``
+with its best-validation weights restored, ready for evaluation/inspection.
+"""
+
+from __future__ import annotations
+
+import lightning as L
+from lightning.pytorch.callbacks import EarlyStopping, ModelCheckpoint
+
+from src.datamodule import PubMedDataModule
+from src.trainer import NodeClassifier
+
+
+def train_model(
+    model_name: str,
+    graph,
+    num_classes: int,
+    seed: int = 0,
+    hidden: int = 64,
+    epochs: int = 200,
+    patience: int = 40,
+) -> NodeClassifier:
+    """Train one model on ``graph`` and return the fitted module (eval mode)."""
+    L.seed_everything(seed, workers=True)
+
+    module = NodeClassifier(
+        model_name=model_name,
+        model_kwargs={
+            "in_channels": graph.num_node_features,
+            "hidden_channels": hidden,
+            "out_channels": num_classes,
+        },
+        num_classes=num_classes,
+    )
+
+    checkpoint = ModelCheckpoint(
+        monitor="val/loss",
+        mode="min",
+        save_top_k=1,
+        dirpath=f"checkpoints/{model_name}_seed{seed}",
+        filename="best",
+    )
+    trainer = L.Trainer(
+        max_epochs=epochs,
+        callbacks=[
+            EarlyStopping(monitor="val/loss", mode="min", patience=patience),
+            checkpoint,
+        ],
+        logger=False,
+        enable_progress_bar=False,
+        enable_model_summary=False,
+    )
+
+    datamodule = PubMedDataModule(graph)
+    trainer.fit(module, datamodule=datamodule)
+
+    # Restore the best-validation weights, then switch to eval mode.
+    best = NodeClassifier.load_from_checkpoint(checkpoint.best_model_path)
+    best.eval()
+    return best

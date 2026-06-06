@@ -18,10 +18,14 @@ from statistics import mean, pstdev
 import lightning as L
 from lightning.pytorch.callbacks import EarlyStopping, ModelCheckpoint
 
-from src.data import get_graph
+from src.data import get_graph, get_planetoid_graph
 from src.datamodule import PubMedDataModule
 from src.models import MODELS
 from src.trainer import NodeClassifier
+
+# Available datasets: our 70/15/15 processed split, or the standard low-label
+# Planetoid public split (60 train nodes).
+DATASETS = {"processed": get_graph, "planetoid": get_planetoid_graph}
 
 
 def run_once(model_name, graph, num_classes, seed, epochs, patience):
@@ -67,10 +71,16 @@ def main() -> None:
     parser.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     parser.add_argument("--epochs", type=int, default=150)
     parser.add_argument("--patience", type=int, default=30)
+    parser.add_argument("--dataset", choices=list(DATASETS), default="processed")
     args = parser.parse_args()
 
-    graph = get_graph()
+    graph = DATASETS[args.dataset]()
     num_classes = int(graph.y.max().item()) + 1
+    print(
+        f"Dataset: {args.dataset} | train/val/test nodes: "
+        f"{int(graph.train_mask.sum())}/{int(graph.val_mask.sum())}/"
+        f"{int(graph.test_mask.sum())}\n"
+    )
 
     summary = {}
     for model_name in args.models:
