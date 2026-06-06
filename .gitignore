@@ -26,3 +26,6 @@ models/
 
 # Intermediate report build artifact
 REPORT.html
+
+# Self-contained presentation for sharing (kept local)
+presentation_standalone.html
