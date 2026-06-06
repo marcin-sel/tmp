@@ -104,6 +104,35 @@ def edge_homophily(graph=None) -> float:
     return float(homophily(graph.edge_index, graph.y, method="edge"))
 
 
+def get_planetoid_graph(root: Path | str = PLANETOID_ROOT):
+    """Load PubMed via torch-geometric ``Planetoid`` with its STANDARD public
+    split (60 train / 500 val / 1000 test nodes) — the low-label regime used in
+    the GNN literature (Kipf & Welling, 2017).
+
+    Same underlying graph as our processed data (19,717 nodes, 500 features,
+    3 classes), but only 60 labelled training nodes, so the model must lean on
+    the graph structure. Returned as a PyG ``Data`` object, drop-in compatible
+    with our training pipeline. Downloaded to ``data/planetoid`` on first use.
+    """
+    from torch_geometric.datasets import Planetoid
+
+    return Planetoid(root=str(root), name="PubMed")[0]
+
+
+def edge_homophily(graph=None) -> float:
+    """Fraction of edges that connect two nodes of the SAME class.
+
+    A high value (close to 1) means citations mostly link papers on the same
+    topic — exactly the situation in which message-passing GNNs help, because a
+    node's neighbours carry useful signal about its own label.
+    """
+    from torch_geometric.utils import homophily
+
+    if graph is None:
+        graph = get_graph()
+    return float(homophily(graph.edge_index, graph.y, method="edge"))
+
+
 def load_payload(path: Path | str = PAYLOAD_PATH) -> dict:
     """Load the plain-dict version of the data.
 

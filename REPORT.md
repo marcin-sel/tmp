@@ -97,28 +97,85 @@ do **not** outperform the MLP, and only GraphSAGE pulls slightly ahead. This is
 consistent with the well-known observation that the value of the graph depends
 on how much labelled data is available.
 
-### 4.2 Setup B — low-label regime (standard split) *(in progress)*
+### 4.2 Setup B — low-label regime (standard public split)
 
-To test the hypothesis that the graph matters most when labels are scarce, we
-will repeat the comparison using the standard public split of PubMed (only 60
-training nodes), as used by Kipf & Welling (2017). We expect the GNNs to clearly
-beat the baseline here.
+We repeat the comparison using the standard Planetoid public split of PubMed —
+only **60 training nodes** (vs 13,801 in Setup A), with 500 validation and 1,000
+test nodes. This is the low-label regime used by Kipf & Welling (2017).
 
-## 5. Explainability *(in progress)*
+| Model | Accuracy | Macro-F1 |
+|-------|----------|----------|
+| MLP (baseline, no graph) | 0.7087 ± 0.0045 | 0.7082 ± 0.0058 |
+| GCN  | **0.7673 ± 0.0034** | **0.7653 ± 0.0034** |
+| GAT  | 0.7470 ± 0.0086 | 0.7458 ± 0.0085 |
+| GraphSAGE | 0.7457 ± 0.0026 | 0.7457 ± 0.0025 |
 
-We will apply graph-specific explainability (e.g. PyG `GNNExplainer`) to a
-trained model to identify, for selected publications, the influential subgraph
-(neighbouring papers and citations) and the most important features, with
-accompanying visualizations. (Graph-specific methods: E. Tużnik; feature
+**Discussion.** With only 60 labelled nodes the picture reverses: **every GNN
+beats the baseline**, and GCN leads by ~6 percentage points (0.767 vs 0.709).
+When labels are scarce, the model cannot learn enough from features alone and the
+citation structure becomes essential — message passing lets each node borrow
+evidence from its neighbours.
+
+### 4.3 Why the graph helps: homophily
+
+The PubMed graph has an **edge homophily of 0.80**: ~80% of citations connect
+two papers of the *same* class. This high homophily is precisely the condition
+under which message-passing GNNs are expected to help — a node's neighbours
+genuinely carry information about its own label.
+
+### 4.4 The combined story
+
+The two regimes together give the key takeaway of this project:
+
+> **With many labels, informative features are enough and the graph adds little
+> (Setup A). With few labels, the graph is decisive (Setup B).**
+
+Additional diagnostics (confusion matrix, per-class F1, and a t-SNE projection of
+the learned embeddings) are in `figures/` and discussed in the presentation.
+
+## 5. Explainability
+
+We use PyG's **`GNNExplainer`** on a trained GCN to answer, for individual
+publications, *why* the model chose a given topic. For each node the explainer
+returns an **edge mask** (which citations mattered) and an **attribute mask**
+(which features mattered); we visualize the influential 2-hop subgraph and the
+top features, and we score each explanation with **fidelity**
+(fidelity⁺ ≈ 1 means the highlighted part is necessary; fidelity⁻ ≈ 0 means it is
+sufficient — both are good). Figures are in `figures/`.
+
+**Feature-level example (node 4, "Experimental").** The most important words are
+`rat`, `hepat(ic)`, `liver`, `anim(al)`, `effect`, `treatment` — exactly the
+vocabulary of animal/experimental diabetes studies. The model's reasoning is
+medically sensible (`figures/explain_node4_features.png`).
+
+**The explanations mirror the two regimes (a nice consistency check):**
+
+- *Label-rich (Setup A, processed split):* explanations are **feature-driven** —
+  the explainer marks very few citations as important (often 0–4 edges). This
+  agrees with Section 4.1: when labels are plentiful the graph adds little.
+- *Label-scarce (Setup B, public split):* explanations become **graph-driven** —
+  many citations are important (≈20–40 edges) and the influential neighbours are
+  predominantly of the **same class** as the target (see
+  `figures/explain_node18737_subgraph.png`). This agrees with Section 4.2–4.3:
+  when labels are scarce the model leans on the (homophilous) graph.
+
+So the explanations are not only locally plausible but also globally consistent
+with the quantitative results. (Graph-specific methods: E. Tużnik; feature
 importance: M. Seliga.)
 
-## 6. Conclusions *(preliminary)*
+## 6. Conclusions
 
-- A simple feature-only model is a surprisingly strong baseline on PubMed when
-  labelled data is plentiful.
-- Among GNNs, GraphSAGE performed best in the label-rich setting.
-- The role of the graph, and the interpretability of GNN decisions, are examined
-  further in Sections 4.2 and 5.
+- **The value of the graph depends on label availability.** With many labels
+  (Setup A) a feature-only baseline is very strong and GNNs add little (GraphSAGE
+  best, 0.87). With few labels (Setup B) every GNN beats the baseline and GCN
+  leads by ~6 points (0.77 vs 0.71).
+- **High homophily (0.80) explains why** message passing helps: citations mostly
+  connect papers of the same topic.
+- **Explanations are consistent with the metrics:** they are feature-driven in
+  the label-rich regime and graph-driven in the label-scarce regime, and they are
+  medically plausible at the word level.
+- **Confusion analysis:** the hardest distinction is Type 1 vs Type 2 diabetes;
+  the "Experimental" class is the smallest and slightly harder overall.
 
 ## References
 
@@ -131,12 +188,25 @@ importance: M. Seliga.)
 ## Appendix — How to reproduce
 
 ```bash
+# 0. One-shot: regenerate every result and figure
+bash reproduce.sh
+
+# --- or step by step ---
+
 # 1. Prepare the data (downloads PubMed-Diabetes, writes processed tensors)
 #    run the notebooks in notebooks/prepare_data/ (01 then 02)
 
 # 2. Train a single model
-poetry run python -m src.train --model gcn        # or: mlp | gat | sage
+poetry run python -m src.train --model gcn          # or: mlp | gat | sage
 
-# 3. Run the full comparison (all models, several seeds)
-poetry run python -m src.experiments
+# 3. Compare all models over seeds, on each split
+poetry run python -m src.experiments --dataset processed   # Setup A (70/15/15)
+poetry run python -m src.experiments --dataset planetoid   # Setup B (60 train)
+
+# 4. Figures (confusion matrix, per-class F1, t-SNE)
+poetry run python -m src.figures --model sage --dataset processed
+
+# 5. Explanations (GNNExplainer: subgraph + feature importance)
+poetry run python -m src.explain --dataset processed       # feature-driven
+poetry run python -m src.explain --dataset planetoid       # graph-driven
 ```

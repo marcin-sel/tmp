@@ -46,6 +46,10 @@ class GCN(nn.Module):
         x = self.conv2(x, edge_index)
         return x  # raw logits, shape [num_nodes, out_channels]
 
+    def embeddings(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
+        """Hidden node representation (output of the first layer) — for t-SNE."""
+        return F.relu(self.conv1(x, edge_index))
+
 
 class GAT(nn.Module):
     """A 2-layer Graph Attention Network for node classification.
@@ -90,6 +94,10 @@ class GAT(nn.Module):
         x = self.conv2(x, edge_index)
         return x  # raw logits, shape [num_nodes, out_channels]
 
+    def embeddings(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
+        """Hidden node representation (output of the first layer) — for t-SNE."""
+        return F.elu(self.conv1(x, edge_index))
+
 
 class GraphSAGE(nn.Module):
     """A 2-layer GraphSAGE network for node classification.
@@ -117,6 +125,10 @@ class GraphSAGE(nn.Module):
         x = F.dropout(x, p=self.dropout, training=self.training)
         x = self.conv2(x, edge_index)
         return x  # raw logits, shape [num_nodes, out_channels]
+
+    def embeddings(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
+        """Hidden node representation (output of the first layer) — for t-SNE."""
+        return F.relu(self.conv1(x, edge_index))
 
 
 class MLP(nn.Module):
@@ -146,6 +158,10 @@ class MLP(nn.Module):
         x = F.dropout(x, p=self.dropout, training=self.training)
         x = self.lin2(x)
         return x  # raw logits, shape [num_nodes, out_channels]
+
+    def embeddings(self, x: torch.Tensor, edge_index: torch.Tensor = None) -> torch.Tensor:
+        """Hidden node representation (output of the first layer) — for t-SNE."""
+        return F.relu(self.lin1(x))
 
 
 # Convenient name -> class mapping, handy for config-driven training.
