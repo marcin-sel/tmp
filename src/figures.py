@@ -26,11 +26,11 @@ from sklearn.manifold import TSNE
 from sklearn.metrics import confusion_matrix, f1_score
 
 from src.config import TRAIN
-from src.data import CLASS_NAMES, PROJECT_ROOT, get_graph, get_planetoid_graph
+from src.data import CLASS_NAMES, PROJECT_ROOT, get_graph, get_lowlabel_graph
 from src.training_utils import train_model
 
 FIGURES_DIR = PROJECT_ROOT / "figures"
-DATASETS = {"processed": get_graph, "planetoid": get_planetoid_graph}
+DATASETS = {"processed": get_graph, "lowlabel": get_lowlabel_graph}
 SHORT_NAMES = ["Experimental", "Type 1", "Type 2"]  # compact axis labels
 
 
