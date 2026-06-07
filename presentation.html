@@ -188,7 +188,7 @@
     </div>
     <div class="col">
       <h3>Setup B — few labels</h3>
-      <p>Standard public split → only <b>60</b> training papers. The hard, realistic case (used in the literature).</p>
+      <p>A <b>60-node subset</b> of the same data (20 per class). The hard, realistic case.</p>
     </div>
   </div>
   <div class="key"><b>Hypothesis:</b> with lots of labels, the text features may be enough. With few labels, the model should need to lean on the citation graph. Let's test it.</div>
@@ -204,8 +204,8 @@
       </figure>
     </div>
     <div class="col">
-      <p><span class="accent">Setup A (purple):</span> all models score high; the graph-free baseline is already excellent.</p>
-      <p style="margin-top:10px"><span class="teal">Setup B (teal):</span> the baseline collapses to 0.71, while the GNNs stay much higher.</p>
+      <p><span class="accent">Setup A (purple):</span> all models score high; GNNs edge past the strong baseline.</p>
+      <p style="margin-top:10px"><span class="teal">Setup B (teal):</span> the baseline drops to 0.69, while the GNNs stay much higher (0.75–0.76).</p>
       <div class="key"><b>Take-away:</b> the graph matters most exactly when labelled data is scarce.</div>
     </div>
   </div>
@@ -216,12 +216,12 @@
   <h2>Results — Setup A (many labels)</h2>
   <table>
     <tr><th>Model</th><th>Accuracy</th><th>Macro-F1</th></tr>
-    <tr><td>MLP (baseline)</td><td>0.8595</td><td>0.8588</td></tr>
-    <tr><td>GCN</td><td>0.8472</td><td>0.8397</td></tr>
-    <tr><td>GAT</td><td>0.8354</td><td>0.8273</td></tr>
-    <tr><td class="best">GraphSAGE</td><td class="best">0.8704</td><td class="best">0.8674</td></tr>
+    <tr><td>MLP (baseline)</td><td>0.8639</td><td>0.8632</td></tr>
+    <tr><td>GCN</td><td>0.8805</td><td>0.8753</td></tr>
+    <tr><td>GAT</td><td>0.8704</td><td>0.8621</td></tr>
+    <tr><td class="best">GraphSAGE</td><td class="best">0.8837</td><td class="best">0.8795</td></tr>
   </table>
-  <div class="key"><b>Surprise:</b> with 13,801 labelled papers the text-only baseline already reaches ≈0.86 — the GNNs do <i>not</i> clearly beat it; only GraphSAGE edges ahead. Rich features + plenty of labels leave little for the graph to add.</div>
+  <div class="key"><b>With many labels:</b> the text-only baseline is already strong (≈0.86), and the GNNs improve on it only modestly (GraphSAGE best, 0.884). Rich features + plenty of labels leave little extra for the graph to add.</div>
 </section>
 
 <!-- 10 RESULTS B -->
@@ -229,12 +229,12 @@
   <h2>Results — Setup B (few labels)</h2>
   <table>
     <tr><th>Model</th><th>Accuracy</th><th>Macro-F1</th></tr>
-    <tr><td>MLP (baseline)</td><td>0.7087</td><td>0.7082</td></tr>
-    <tr><td class="best">GCN</td><td class="best">0.7673</td><td class="best">0.7653</td></tr>
-    <tr><td>GAT</td><td>0.7470</td><td>0.7458</td></tr>
-    <tr><td>GraphSAGE</td><td>0.7457</td><td>0.7457</td></tr>
+    <tr><td>MLP (baseline)</td><td>0.6858</td><td>0.6860</td></tr>
+    <tr><td>GCN</td><td>0.7508</td><td>0.7500</td></tr>
+    <tr><td class="best">GAT</td><td class="best">0.7605</td><td class="best">0.7577</td></tr>
+    <tr><td>GraphSAGE</td><td>0.7337</td><td>0.7300</td></tr>
   </table>
-  <div class="key"><b>The picture reverses:</b> every GNN beats the baseline; GCN leads by ~6 points. Our GCN (0.767) matches <b>Kipf &amp; Welling (≈0.79)</b> with a small, untuned model.</div>
+  <div class="key"><b>The gap opens up:</b> every GNN clearly beats the baseline by 5–7 points (GAT 0.761, GCN 0.751 vs 0.686). Our GCN is in the ballpark of <b>Kipf &amp; Welling (≈0.79)</b> with a small, untuned model.</div>
 </section>
 
 <!-- 11 HOMOPHILY -->
@@ -249,6 +249,21 @@
       <div class="key"><b>This is the explanation.</b> Because neighbours usually share the topic, "asking your neighbours" (message passing) is genuinely informative — so GNNs help, especially when a paper has few labelled examples to learn from directly.</div>
     </div>
   </div>
+</section>
+
+<!-- 11b UNDIRECTED ABLATION -->
+<section class="slide">
+  <h2>Design choice: undirected graph</h2>
+  <p>Citations are directed, but node classification conventionally uses an
+  <b>undirected</b> graph. We compared both (3 seeds):</p>
+  <table>
+    <tr><th>Model</th><th>Directed</th><th>Undirected</th></tr>
+    <tr><td>GCN (few labels)</td><td>0.698</td><td class="best">0.751</td></tr>
+    <tr><td>GraphSAGE (few labels)</td><td>0.706</td><td class="best">0.734</td></tr>
+    <tr><td>GAT (few labels)</td><td>0.716</td><td class="best">0.761</td></tr>
+    <tr><td>GCN (full)</td><td>0.848</td><td class="best">0.881</td></tr>
+  </table>
+  <div class="key"><b>Symmetrising the graph adds 3–5 points.</b> Directed edges feed each node only half its neighbours, starving message passing. Undirected is both standard and clearly better — so we use it everywhere.</div>
 </section>
 
 <!-- 12 TSNE -->
@@ -274,7 +289,7 @@
     </figure></div>
     <div class="col">
       <p>The diagonal (correct predictions) dominates. The main confusion is between <b>Type 1</b> and <b>Type 2</b> diabetes — the two clinically related classes — while "Experimental" is separated most cleanly.</p>
-      <p class="muted" style="margin-top:10px">Per-class F1: Experimental 0.85 · Type 1 0.86 · Type 2 0.88.</p>
+      <p class="muted" style="margin-top:10px">Per-class F1: Experimental 0.86 · Type 1 0.88 · Type 2 0.90.</p>
     </div>
   </div>
 </section>
@@ -284,12 +299,12 @@
   <h2>Robustness: tuning &amp; class balance</h2>
   <div class="row">
     <div class="col"><figure>
-      <img src="figures/tuning_gcn_planetoid.png" alt="Hyperparameter heatmap">
+      <img src="figures/tuning_gcn_lowlabel.png" alt="Hyperparameter heatmap">
       <figcaption>Validation accuracy across hidden size × dropout.</figcaption>
     </figure></div>
     <div class="col">
-      <p><b>Hyperparameters.</b> Across the whole grid, accuracy stays in a narrow band (~0.76–0.78): the model is <span class="accent">not fragile</span> to these choices. Best: hidden 32, dropout 0.7 → 0.772.</p>
-      <p style="margin-top:10px"><b>Class balance.</b> A class-weighted loss gave a small macro-F1 gain (0.841 vs 0.840) — the mild imbalance needs little correction.</p>
+      <p><b>Hyperparameters.</b> Across the whole grid accuracy stays in a narrow band: the model is <span class="accent">not fragile</span> to these choices. Best: hidden 64, dropout 0.5 → 0.752 (our default).</p>
+      <p style="margin-top:10px"><b>Class balance.</b> A class-weighted loss slightly <i>lowered</i> macro-F1 (0.867 vs 0.875) — the mild imbalance needs no correction.</p>
     </div>
   </div>
 </section>
@@ -313,8 +328,8 @@
       <img src="figures/explain_node4_features.png" alt="Feature importance">
     </figure></div>
     <div class="col">
-      <p>For a paper labelled <b>"Experimental"</b>, the words the model relied on are <span class="teal">rat, hepatic, liver, animal, effect, treatment</span>.</p>
-      <div class="key"><b>This makes medical sense:</b> these are exactly the words of animal/lab diabetes studies. The model reasons for the right reasons.</div>
+      <p>For a paper labelled <b>"Experimental"</b>, the words the model relied on are <span class="teal">rat, streptozotocin, nerve, effect</span>.</p>
+      <div class="key"><b>This makes medical sense:</b> <i>streptozotocin</i> is the chemical used to induce diabetes in lab animals — exactly experimental-study vocabulary. The model reasons for the right reasons.</div>
     </div>
   </div>
 </section>
@@ -324,7 +339,7 @@
   <h2>Explainability — influential citations</h2>
   <div class="row">
     <div class="col"><figure>
-      <img src="figures/explain_node18737_subgraph.png" alt="Influential subgraph">
+      <img src="figures/explain_node108_subgraph.png" alt="Influential subgraph">
     </figure></div>
     <div class="col">
       <p>The big outlined node is the paper being explained. Thicker lines = more important citations. The influential neighbours are <span class="teal">almost all the same class</span> as the target.</p>
@@ -341,18 +356,18 @@
   <div class="cards">
     <div class="cardbox" style="border-top:4px solid #4C72B0">
       <h3 style="color:#4C72B0">Experimental</h3>
-      <p>rat · animal · treatment · effect · nerve · normal</p>
+      <p>rat · streptozotocin · nerve · effect · normal</p>
     </div>
     <div class="cardbox" style="border-top:4px solid #DD8452">
       <h3 style="color:#c2662e">Type 1</h3>
-      <p>young · age · disorder · clinical · related · design</p>
+      <p>insulin · IDDM · hypoglycemia · children · type 1</p>
     </div>
     <div class="cardbox" style="border-top:4px solid #55A868">
       <h3 style="color:#3d8f54">Type 2</h3>
-      <p>glucose · insulin · weight · patient · risk · fasting</p>
+      <p>glucose · fasting · oral · random · improve</p>
     </div>
   </div>
-  <div class="key"><b>Medically coherent &amp; discriminative:</b> animal-study words for <i>Experimental</i>, young/early-onset words for <i>Type 1</i>, and glucose/insulin/weight for <i>Type 2</i> — the model learned genuinely meaningful, topic-specific signals.</div>
+  <div class="key"><b>Medically coherent &amp; discriminative:</b> <i>streptozotocin</i> (induces diabetes in lab animals) for Experimental, <i>IDDM</i> (insulin-dependent) for Type 1, glucose/fasting for Type 2 — class-defining terms, so the model reasons for the right reasons.</div>
 </section>
 
 <!-- 18 EXPLAIN QUALITY -->
@@ -361,10 +376,10 @@
   <p>We compare GNNExplainer to a <b>random</b> explanation, averaged over many papers. <i>Fidelity⁺</i> = how often removing the highlighted part flips the prediction (higher = more necessary).</p>
   <table>
     <tr><th>Setting</th><th>Method</th><th>Fidelity⁺</th><th>Important edges</th></tr>
-    <tr><td>Setup A</td><td class="best">GNNExplainer</td><td class="best">0.67</td><td class="best">5.5</td></tr>
-    <tr><td>Setup A</td><td>Random</td><td>0.40</td><td>39,907</td></tr>
-    <tr><td>Setup B</td><td class="best">GNNExplainer</td><td class="best">0.47</td><td class="best">386</td></tr>
-    <tr><td>Setup B</td><td>Random</td><td>0.13</td><td>79,750</td></tr>
+    <tr><td>Setup A</td><td class="best">GNNExplainer</td><td class="best">0.80</td><td class="best">41</td></tr>
+    <tr><td>Setup A</td><td>Random</td><td>0.33</td><td>79,781</td></tr>
+    <tr><td>Setup B</td><td class="best">GNNExplainer</td><td class="best">0.87</td><td class="best">42</td></tr>
+    <tr><td>Setup B</td><td>Random</td><td>0.40</td><td>79,828</td></tr>
   </table>
   <div class="key"><b>GNNExplainer is more faithful and far more focused</b> than random (a handful of edges vs tens of thousands) — the explanations are meaningful, not accidental.</div>
 </section>
@@ -376,7 +391,7 @@
     <li><b>One dataset</b> — confirm the story on Cora / CiteSeer with different homophily.</li>
     <li><b>Shallow, lightly tuned models</b> — deeper nets or full tuning (e.g. Optuna) could shift rankings.</li>
     <li><b>Transductive only</b> — GraphSAGE's inductive use (unseen nodes) not tested.</li>
-    <li><b>Moderate explanation fidelity</b> — add more explainers (PGExplainer, attention) and metrics.</li>
+    <li><b>Single explainer</b> — adding PGExplainer / attention-based methods would strengthen it.</li>
     <li><b>3 seeds</b> — more seeds would tighten small differences (GAT vs GraphSAGE).</li>
   </ul>
 </section>
@@ -385,12 +400,12 @@
 <section class="slide">
   <h2>Conclusions</h2>
   <ul>
-    <li><b>The value of the graph depends on label availability.</b> Many labels → text is enough (SAGE best, 0.87). Few labels → the graph is decisive (GCN 0.77 vs 0.71).</li>
+    <li><b>The graph helps more as labels get scarcer.</b> Many labels → GNNs edge ahead (SAGE 0.88 vs 0.86). Few labels → they win clearly (GAT 0.76, GCN 0.75 vs 0.69).</li>
+    <li><b>Undirected graph matters (+3–5 pts)</b> — the standard, correct choice.</li>
     <li><b>Homophily (0.80) explains why</b> message passing works on this network.</li>
-    <li><b>Explanations are consistent with the metrics</b> — feature-driven when labels are plentiful, graph-driven when scarce — and medically plausible.</li>
-    <li><b>Results match the literature</b> (GCN ≈ Kipf &amp; Welling on PubMed).</li>
+    <li><b>Explanations are graph-driven, faithful, and medically coherent</b> (streptozotocin, IDDM, glucose).</li>
   </ul>
-  <div class="key"><b>One sentence:</b> use the graph when labels are scarce — and you can <i>see</i> why it works.</div>
+  <div class="key"><b>One sentence:</b> use the graph (undirected!) when labels are scarce — and you can <i>see</i> why it works.</div>
 </section>
 
 <!-- 21 THANKS -->

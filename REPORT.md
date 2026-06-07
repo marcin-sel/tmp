@@ -13,15 +13,18 @@
 We study Graph Neural Networks (GNNs) for node classification on the
 PubMed-Diabetes citation network, where each publication must be assigned one of
 three diabetes-related topics. We compare a graph-free baseline (an MLP) with
-three GNNs — GCN, GAT, and GraphSAGE — under two labelling regimes, and we use
+three GNNs — GCN, GAT, and GraphSAGE — under two labelling regimes (the full
+70/15/15 split and a low-label 60-node subset of the *same* dataset), and we use
 `GNNExplainer` to interpret the predictions. Our central finding is that the
-usefulness of the graph depends on label availability: with abundant labels
-(70/15/15 split) the feature-only baseline is already strong (0.86 accuracy) and
-GNNs add little (GraphSAGE best, 0.87), whereas with few labels (the standard
-60-node split) every GNN beats the baseline and GCN leads by ~6 points (0.77 vs
-0.71). A high edge homophily (0.80) explains why message passing helps, and the
-explanations are consistent with the metrics — feature-driven when labels are
-abundant and graph-driven when they are scarce — as well as medically plausible.
+graph helps **more as labels become scarcer**: with abundant labels the GNNs
+edge past the strong baseline (GraphSAGE best, 0.884 vs 0.864), while with few
+labels every GNN clearly beats it (GAT 0.761, GCN 0.751 vs 0.686 — a 6–7 point
+gap). A high edge homophily (0.80) explains why message passing helps. We also
+show that treating the citation graph as **undirected** (the standard choice)
+adds 3–5 points over the directed version. Finally, the explanations are
+graph-driven, more faithful than a random baseline, and medically coherent
+(e.g. *streptozotocin* for experimental, *IDDM* for Type 1, *glucose* for
+Type 2).
 
 ## 1. Introduction
 
@@ -56,7 +59,9 @@ The three classes are: *Diabetes Mellitus, Experimental* (4,103 nodes),
 **Preprocessing.** Raw LINQS files are parsed into node features, labels, and an
 edge list, then stored as PyTorch Geometric tensors. We use a **stratified
 70 / 15 / 15** train/validation/test split (13,801 / 2,958 / 2,958 nodes),
-preserving class proportions. (Data preparation: M. Seliga.)
+preserving class proportions. The raw citations are directed, but we treat the
+graph as **undirected** — the standard choice for node classification on
+citation networks (see the ablation in Section 4.8). (Data preparation: M. Seliga.)
 
 ## 3. Methods
 
@@ -110,43 +115,43 @@ Test-set performance, mean ± standard deviation over 3 seeds:
 
 | Model | Accuracy | Macro-F1 |
 |-------|----------|----------|
-| MLP (baseline, no graph) | 0.8595 ± 0.0017 | 0.8588 ± 0.0020 |
-| GCN  | 0.8472 ± 0.0019 | 0.8397 ± 0.0020 |
-| GAT  | 0.8354 ± 0.0051 | 0.8273 ± 0.0052 |
-| GraphSAGE | **0.8704 ± 0.0016** | **0.8674 ± 0.0016** |
+| MLP (baseline, no graph) | 0.8639 ± 0.0008 | 0.8632 ± 0.0008 |
+| GCN  | 0.8805 ± 0.0007 | 0.8753 ± 0.0006 |
+| GAT  | 0.8704 ± 0.0011 | 0.8621 ± 0.0011 |
+| GraphSAGE | **0.8837 ± 0.0003** | **0.8795 ± 0.0003** |
 
 **Discussion.** With 70% of the nodes labelled for training, the feature-only
 baseline is already very strong (≈0.86), because PubMed's TF-IDF features are
-highly informative. In this label-rich regime the graph adds little: GCN and GAT
-do **not** outperform the MLP, and only GraphSAGE pulls slightly ahead. This is
-consistent with the well-known observation that the value of the graph depends
-on how much labelled data is available.
+highly informative. The GNNs nonetheless improve on it — GraphSAGE leads at
+0.884 — but the **margin is modest** (≈+1–2 points). When labels are plentiful,
+features alone carry most of the signal and the graph adds only a little.
 
-### 4.2 Setup B — low-label regime (standard public split)
+### 4.2 Setup B — low-label regime
 
-We repeat the comparison using the standard Planetoid public split of PubMed —
-only **60 training nodes** (vs 13,801 in Setup A), with 500 validation and 1,000
-test nodes. This is the low-label regime used by Kipf & Welling (2017).
+To study the scarce-label case we keep **the same dataset, features, graph, and
+val/test sets** as Setup A, and only shrink the **training** set to 60 nodes
+(20 per class). This isolates the effect of label scarcity on one consistent
+dataset (we deliberately avoid mixing in an externally prepared split, which
+would confound the comparison).
 
 | Model | Accuracy | Macro-F1 |
 |-------|----------|----------|
-| MLP (baseline, no graph) | 0.7087 ± 0.0045 | 0.7082 ± 0.0058 |
-| GCN  | **0.7673 ± 0.0034** | **0.7653 ± 0.0034** |
-| GAT  | 0.7470 ± 0.0086 | 0.7458 ± 0.0085 |
-| GraphSAGE | 0.7457 ± 0.0026 | 0.7457 ± 0.0025 |
+| MLP (baseline, no graph) | 0.6858 ± 0.0021 | 0.6860 ± 0.0028 |
+| GCN  | 0.7508 ± 0.0007 | 0.7500 ± 0.0008 |
+| **GAT**  | **0.7605 ± 0.0160** | **0.7577 ± 0.0164** |
+| GraphSAGE | 0.7337 ± 0.0010 | 0.7300 ± 0.0016 |
 
-**Discussion.** With only 60 labelled nodes the picture reverses: **every GNN
-beats the baseline**, and GCN leads by ~6 percentage points (0.767 vs 0.709).
-When labels are scarce, the model cannot learn enough from features alone and the
+**Discussion.** With only 60 labelled nodes the gap opens up: **every GNN clearly
+beats the baseline**, by 5–7 points (GAT 0.761 and GCN 0.751 vs MLP 0.686). When
+labels are scarce the model cannot learn enough from features alone, so the
 citation structure becomes essential — message passing lets each node borrow
-evidence from its neighbours.
+evidence from its neighbours. (GAT also shows the highest variance across seeds,
+±0.016, reflecting its sensitivity to initialisation on tiny training sets.)
 
-**Comparison with the literature.** This low-label setting is exactly the one
-used by Kipf & Welling (2017), who report ≈0.790 accuracy for GCN on PubMed. Our
-GCN reaches 0.767 ± 0.003 with a compact 2-layer model and no dataset-specific
-tuning, which is in line with their result. GAT performs on par with GCN here
-(0.747); GAT is more sensitive to its hyperparameters and is commonly reported as
-roughly comparable to GCN on PubMed rather than clearly better.
+**Comparison with the literature.** Kipf & Welling (2017) report ≈0.790 accuracy
+for GCN on PubMed in a comparable 60-label setting; our GCN reaches 0.751 with a
+compact, untuned 2-layer model — in the same ballpark, especially given our
+slightly different split and raw (non-row-normalised) features.
 
 ### 4.3 Why the graph helps: homophily
 
@@ -159,65 +164,90 @@ genuinely carry information about its own label.
 
 The two regimes together give the key takeaway of this project:
 
-> **With many labels, informative features are enough and the graph adds little
-> (Setup A). With few labels, the graph is decisive (Setup B).**
+> **The graph helps more as labels get scarcer.** With many labels the GNNs only
+> edge past the baseline (+1–2 pts); with few labels they clearly win (+5–7 pts).
+
+![Model accuracy in two regimes](figures/results_comparison.png)
+
+*Figure 1. Test accuracy of each model in the two regimes. The GNN-vs-baseline
+gap is small with many labels and large with few.*
 
 Additional diagnostics below.
 
 ![t-SNE of GraphSAGE embeddings, coloured by class](figures/tsne_sage_processed.png)
 
-*Figure 1. t-SNE of the learned node embeddings (GraphSAGE, Setup A). The three
+*Figure 2. t-SNE of the learned node embeddings (GraphSAGE, Setup A). The three
 topics form largely separated clusters.*
 
 ![Confusion matrix](figures/confusion_sage_processed.png)
 
-*Figure 2. Confusion matrix on the test set. The main confusion is between
+*Figure 3. Confusion matrix on the test set. The main confusion is between
 Type 1 and Type 2 diabetes; the "Experimental" class is separated most cleanly.*
 
 ### 4.5 Hyperparameter sensitivity
 
 We grid-searched the GCN's hidden size ({16, 32, 64, 128}) and dropout
-({0.3, 0.5, 0.7}) on the low-label split, selecting by **validation** accuracy.
-The best configuration (hidden 32, dropout 0.7) reached **0.772** test accuracy,
-a small gain over the default (hidden 64, dropout 0.5; 0.766). Validation
-accuracy stayed within a narrow band (≈0.76–0.78) across the whole grid, so the
-model is **not very sensitive** to these choices.
+({0.3, 0.5, 0.7}) on the low-label setting, selecting by **validation** accuracy.
+The best configuration (hidden 64, dropout 0.5) reached **0.752** test accuracy —
+i.e. our default was already optimal. Validation accuracy varied only within a
+narrow band across the grid, so the model is **not very sensitive** to these
+choices.
 
-![Hyperparameter sensitivity heatmap](figures/tuning_gcn_planetoid.png)
+![Hyperparameter sensitivity heatmap](figures/tuning_gcn_lowlabel.png)
 
-*Figure 3. Validation accuracy of GCN across hidden size and dropout (low-label
-split). Performance is stable across the grid.*
+*Figure 4. Validation accuracy of GCN across hidden size and dropout (low-label).
+Performance is stable across the grid.*
 
 ### 4.6 Class imbalance (weighted loss)
 
 The classes are mildly imbalanced (4,103 / 7,875 / 7,739 nodes). We tried an
-inverse-frequency **class-weighted** cross-entropy for GCN (Setup A). It traded a
-negligible amount of accuracy for a small macro-F1 gain — 0.8410 macro-F1
-(0.8465 acc) vs 0.8397 (0.8472 acc) unweighted — i.e. slightly fairer treatment
-of the smaller class, as expected for a mild imbalance. Weighting is available
-via `--class-weights`.
+inverse-frequency **class-weighted** cross-entropy for GCN (Setup A): it gave
+0.8669 macro-F1 (0.8724 acc) vs **0.8753 (0.8805 acc)** unweighted — i.e. a small
+*drop*. With only a mild imbalance, weighting is not worth it here; we keep the
+unweighted loss. It remains available via `--class-weights`.
 
 ### 4.7 Effect of network depth
 
 Because the models are depth-configurable, we sweep the number of GCN conv layers
-on the low-label split (mean ± std over 3 seeds):
+on the low-label setting (mean ± std over 3 seeds):
 
 | Conv layers | Test accuracy |
 |-------------|---------------|
-| 1 | 0.725 ± 0.001 |
-| 2 | **0.767 ± 0.003** |
-| 3 | 0.753 ± 0.003 |
-| 4 | 0.747 ± 0.009 |
+| 1 | 0.711 ± 0.001 |
+| 2 | 0.751 ± 0.001 |
+| 3 | **0.756 ± 0.005** |
+| 4 | 0.745 ± 0.007 |
 
-![Effect of depth](figures/depth_gcn_planetoid.png)
+![Effect of depth](figures/depth_gcn_lowlabel.png)
 
-*Figure 6. Test accuracy vs. number of conv layers (GCN, low-label split).*
+*Figure 5. Test accuracy vs. number of conv layers (GCN, low-label).*
 
-**Discussion.** Two layers are optimal. One layer is too shallow — a node can
-only see its immediate neighbours (one hop). Beyond two layers accuracy
+**Discussion.** Two to three layers are optimal. One layer is too shallow — a
+node sees only its immediate neighbours (one hop). At four layers accuracy
 declines, the classic **over-smoothing** effect: with each extra layer node
 representations are averaged over ever-larger neighbourhoods until they become
-indistinguishable. This justifies the 2-layer choice used throughout.
+indistinguishable. We use 2 layers throughout (statistically tied with 3, and
+cheaper).
+
+### 4.8 Design choice: directed vs. undirected graph
+
+The raw citations are directed, but node classification on citation networks
+conventionally uses an **undirected** graph. We compared both (3 seeds):
+
+| Model | Directed | Undirected |
+|-------|----------|------------|
+| GCN (low-label) | 0.698 | **0.751** |
+| GraphSAGE (low-label) | 0.706 | **0.734** |
+| GAT (low-label) | 0.716 | **0.761** |
+| GCN (full) | 0.848 | **0.881** |
+
+**Symmetrising the graph adds 3–5 points everywhere.** With directed edges a node
+only receives messages from one side, so many nodes get little or no neighbour
+signal and the GNN collapses towards the baseline; this also showed up in the
+explanations, which were feature-driven (few important edges) on the directed
+graph. The undirected choice is both standard (it is what the GCN formulation
+assumes and what the literature uses) and clearly better, so all results above
+use it.
 
 ## 5. Explainability
 
@@ -229,76 +259,64 @@ top features, and we score each explanation with **fidelity**
 (fidelity⁺ ≈ 1 means the highlighted part is necessary; fidelity⁻ ≈ 0 means it is
 sufficient — both are good). Figures are in `figures/`.
 
-**Feature-level example (node 4, "Experimental").** The most important words are
-`rat`, `hepat(ic)`, `liver`, `anim(al)`, `effect`, `treatment` — exactly the
-vocabulary of animal/experimental diabetes studies. The model's reasoning is
-medically sensible.
-
-![Feature importance for node 4](figures/explain_node4_features.png)
-
-*Figure 4. Top features for node 4 ("Experimental"): the highlighted words are
-typical of animal/experimental studies.*
-
 **Words behind each class.** Aggregating feature importance over many papers
-(the dataset provides word names) gives a readable, class-specific vocabulary:
-*Experimental* → rat, animal, treatment, effect, nerve; *Type 1* → young, age,
-disorder, clinical; *Type 2* → glucose, insulin, weight, patient, risk, fasting.
-These are medically coherent and clearly discriminative
-(`results/explainability_topwords_processed.json`).
+(the dataset provides word names) gives a readable, class-specific vocabulary
+that is strikingly medical and discriminative:
 
-**The explanations mirror the two regimes (a nice consistency check):**
+- *Experimental* → `rat`, `streptozotocin` (the chemical used to induce diabetes
+  in lab animals), `nerve`, `effect` — animal/experimental studies.
+- *Type 1* → `insulin`, `IDDM` (insulin-dependent diabetes mellitus = Type 1),
+  `hypoglycemia`, `children` — early-onset, insulin-dependent disease.
+- *Type 2* → `glucose`, `fasting`, `oral` — Type 2 vocabulary.
 
-- *Label-rich (Setup A, processed split):* explanations are **feature-driven** —
-  the explainer marks very few citations as important (often 0–4 edges). This
-  agrees with Section 4.1: when labels are plentiful the graph adds little.
-- *Label-scarce (Setup B, public split):* explanations become **graph-driven** —
-  many citations are important (≈20–40 edges) and the influential neighbours are
-  predominantly of the **same class** as the target. This agrees with
-  Section 4.2–4.3: when labels are scarce the model leans on the (homophilous)
-  graph.
+The presence of class-defining terms (streptozotocin, IDDM) is strong evidence
+the model reasons for the right reasons (`results/explainability_topwords_processed.json`).
 
-![Influential subgraph for node 18737](figures/explain_node18737_subgraph.png)
+![Feature importance for an "Experimental" node](figures/explain_node4_features.png)
 
-*Figure 5. Influential 2-hop subgraph for a node in the low-label setting
-(thicker edge = more important citation). The influential neighbours are mostly
-of the same class as the target node.*
+*Figure 6. Top features for an "Experimental" paper — animal-study vocabulary.*
+
+**Influential citations.** Because we now use the undirected graph, the model
+genuinely relies on neighbours, and the explanations are **graph-driven**: the
+influential 2-hop subgraph contains many citations, predominantly to papers of
+the **same class** as the target — homophily made visible.
+
+![Influential subgraph](figures/explain_node108_subgraph.png)
+
+*Figure 7. Influential 2-hop subgraph for a low-label node (thicker edge = more
+important citation); influential neighbours are mostly of the same class.*
 
 **Quality of the explanations.** We average two metrics over 15 correctly
 classified nodes and compare GNNExplainer against a random-mask baseline.
 *Fidelity⁺* is the fraction of nodes whose prediction changes when the
 highlighted part is removed (higher = more necessary); we also report the average
-number of "important" edges (mask > 0.1) as a sparsity measure.
+number of "important" edges (mask > 0.1).
 
-| Dataset | Method | Fidelity⁺ | Important edges |
+| Setting | Method | Fidelity⁺ | Important edges |
 |---------|--------|-----------|-----------------|
-| Setup A (processed) | GNNExplainer | **0.67** | **5.5** |
-| Setup A (processed) | Random baseline | 0.40 | 39,907 |
-| Setup B (planetoid) | GNNExplainer | **0.47** | **386** |
-| Setup B (planetoid) | Random baseline | 0.13 | 79,750 |
+| Setup A (full) | GNNExplainer | **0.80** | **41** |
+| Setup A (full) | Random baseline | 0.33 | 79,781 |
+| Setup B (low-label) | GNNExplainer | **0.87** | **42** |
+| Setup B (low-label) | Random baseline | 0.40 | 79,828 |
 
-On both datasets GNNExplainer is **more faithful** (higher fidelity⁺) and
-**vastly sparser** (orders of magnitude fewer important edges) than random, so
-the explanations are meaningful rather than accidental. The label-rich setting
-yields much smaller explanations (≈5 edges) than the label-scarce one (≈386),
-again mirroring how much the model relies on the graph.
-
-So the explanations are not only locally plausible but also globally consistent
-with the quantitative results. (Graph-specific methods: E. Tużnik; feature
+GNNExplainer is far **more faithful** (higher fidelity⁺) and **vastly sparser**
+(≈40 important edges vs tens of thousands) than random, so the explanations are
+meaningful rather than accidental. (Graph-specific methods: E. Tużnik; feature
 importance: M. Seliga.)
 
 ## 6. Conclusions
 
-- **The value of the graph depends on label availability.** With many labels
-  (Setup A) a feature-only baseline is very strong and GNNs add little (GraphSAGE
-  best, 0.87). With few labels (Setup B) every GNN beats the baseline and GCN
-  leads by ~6 points (0.77 vs 0.71).
+- **The graph helps more as labels get scarcer.** With many labels (Setup A) the
+  GNNs edge past a strong baseline (GraphSAGE 0.884 vs 0.864); with few labels
+  (Setup B) they win clearly (GAT 0.761, GCN 0.751 vs 0.686).
+- **Treating the graph as undirected matters (+3–5 pts).** It is both the standard
+  choice and clearly better — directed edges starve message passing.
 - **High homophily (0.80) explains why** message passing helps: citations mostly
   connect papers of the same topic.
-- **Explanations are consistent with the metrics:** they are feature-driven in
-  the label-rich regime and graph-driven in the label-scarce regime, and they are
-  medically plausible at the word level.
+- **Explanations are graph-driven, faithful (beating a random baseline), and
+  medically coherent** at the word level (streptozotocin, IDDM, glucose).
 - **Confusion analysis:** the hardest distinction is Type 1 vs Type 2 diabetes;
-  the "Experimental" class is the smallest and slightly harder overall.
+  the "Experimental" class is separated most cleanly.
 
 ## 7. Limitations and future work
 
@@ -311,10 +329,9 @@ importance: M. Seliga.)
   sensitivity analysis suggests gains would be modest.
 - **Transductive only.** GraphSAGE is used transductively; its inductive
   capability (predicting on unseen nodes/graphs) is not evaluated.
-- **Explanation fidelity is moderate.** GNNExplainer beats a random baseline but
-  its absolute fidelity is not very high; comparing additional explainers
-  (PGExplainer, attention-based) and reporting more explanation metrics would
-  strengthen the interpretability analysis.
+- **Single explainer.** GNNExplainer is faithful here, but comparing additional
+  methods (PGExplainer, attention-based) would further strengthen the
+  interpretability analysis.
 - **Results are averaged over 3 seeds**, which captures variance but a larger
   number of seeds would tighten the confidence in small differences (e.g. GAT
   vs GraphSAGE).
@@ -343,16 +360,16 @@ poetry run python -m src.train --model gcn          # or: mlp | gat | sage
 
 # 3. Compare all models over seeds, on each split
 poetry run python -m src.experiments --dataset processed   # Setup A (70/15/15)
-poetry run python -m src.experiments --dataset planetoid   # Setup B (60 train)
+poetry run python -m src.experiments --dataset lowlabel   # Setup B (60-label subset)
 
 # 4. Hyperparameter search and depth study
-poetry run python -m src.tuning      --model gcn --dataset planetoid
-poetry run python -m src.depth_study --model gcn --dataset planetoid
+poetry run python -m src.tuning      --model gcn --dataset lowlabel
+poetry run python -m src.depth_study --model gcn --dataset lowlabel
 
 # 5. Figures (confusion matrix, per-class F1, t-SNE)
 poetry run python -m src.figures --model sage --dataset processed
 
 # 6. Explanations (GNNExplainer: subgraph + feature importance + top words)
 poetry run python -m src.explain --dataset processed       # feature-driven
-poetry run python -m src.explain --dataset planetoid       # graph-driven
+poetry run python -m src.explain --dataset lowlabel       # graph-driven
 ```

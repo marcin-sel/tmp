@@ -32,14 +32,14 @@ from src.config import EXPLAIN, TRAIN
 from src.data import (
     PROJECT_ROOT,
     get_graph,
-    get_planetoid_graph,
+    get_lowlabel_graph,
     load_payload,
 )
 from src.training_utils import train_model
 
 FIGURES_DIR = PROJECT_ROOT / "figures"
 RESULTS_DIR = PROJECT_ROOT / "results"
-DATASETS = {"processed": get_graph, "planetoid": get_planetoid_graph}
+DATASETS = {"processed": get_graph, "lowlabel": get_lowlabel_graph}
 SHORT_NAMES = ["Experimental", "Type 1", "Type 2"]
 CLASS_COLORS = ["#4C72B0", "#DD8452", "#55A868"]
 

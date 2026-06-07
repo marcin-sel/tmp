@@ -11,7 +11,7 @@ write-up and results.
 src/
   config.py        shared defaults (hyperparameters, splits, grids)
   prepare_data.py  download + preprocess PubMed-Diabetes -> processed tensors
-  data.py          load the processed graph (and the low-label Planetoid split)
+  data.py          load the processed (undirected) graph and a low-label subset
   models.py        MLP (baseline), GCN, GAT, GraphSAGE
   trainer.py       Lightning module (multiclass accuracy + macro-F1)
   datamodule.py    serves the single transductive graph
@@ -45,11 +45,11 @@ poetry run python -m src.prepare_data
 poetry run python -m src.train --model gcn          # mlp | gcn | gat | sage
 
 # 3. Compare all models over seeds (writes results/)
-poetry run python -m src.experiments --dataset processed    # 70/15/15 split
-poetry run python -m src.experiments --dataset planetoid    # standard 60-train split
+poetry run python -m src.experiments --dataset processed   # full 70/15/15 split
+poetry run python -m src.experiments --dataset lowlabel    # 60-label subset
 
 # 4. Hyperparameter search + figures + explanations
-poetry run python -m src.tuning   --model gcn --dataset planetoid
+poetry run python -m src.tuning   --model gcn --dataset lowlabel
 poetry run python -m src.figures  --model sage --dataset processed
 poetry run python -m src.explain  --dataset processed
 
@@ -61,14 +61,16 @@ bash reproduce.sh
 
 **PubMed-Diabetes** (LINQS): 19,717 publications (nodes), 44,338 citations
 (edges), 500 TF-IDF features per node, 3 classes (Diabetes Mellitus
-Experimental / Type 1 / Type 2). Two evaluation regimes are used: a label-rich
-70/15/15 split and the standard low-label public split (60 training nodes).
+Experimental / Type 1 / Type 2). The graph is treated as **undirected** (standard
+for citation node classification). Two regimes: the full 70/15/15 split and a
+low-label 60-node subset of the same data.
 
 ## Headline result
 
-With many labels a feature-only baseline is already strong and GNNs add little
-(GraphSAGE best, ~0.87). With few labels every GNN beats the baseline and GCN
-leads by ~6 points (0.77 vs 0.71). High graph homophily (0.80) explains why.
+The graph helps more as labels get scarcer: with many labels the GNNs edge past a
+strong baseline (GraphSAGE 0.884 vs 0.864); with few labels they win clearly
+(GAT 0.761, GCN 0.751 vs 0.686). High homophily (0.80) explains why, and
+symmetrising the graph adds 3–5 points.
 
 ## Authors
 

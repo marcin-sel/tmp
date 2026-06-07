@@ -2,14 +2,14 @@
   "dataset": "processed",
   "methods": {
     "GNNExplainer": {
-      "fidelity_pos": 0.7777777777777778,
+      "fidelity_pos": 0.8,
       "fidelity_neg": 0.0,
-      "important_edges": 3.888888888888889
+      "important_edges": 40.8
     },
     "Random (baseline)": {
-      "fidelity_pos": 0.4444444444444444,
-      "fidelity_neg": 0.5555555555555556,
-      "important_edges": 39929.444444444445
+      "fidelity_pos": 0.3333333333333333,
+      "fidelity_neg": 0.5333333333333333,
+      "important_edges": 79781.2
     }
   }
 }

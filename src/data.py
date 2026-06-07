@@ -61,11 +61,21 @@ def get_graph(path: Path | str = GRAPH_PYG_PATH) -> Data:
 
     ``weights_only=False`` is required because the file stores a full ``Data``
     object (not just plain tensors).
+
+    The raw citations are directed, but for node classification we treat the
+    graph as **undirected** (the standard choice for citation networks): a
+    citation is evidence of topical relatedness in both directions. Symmetrising
+    here lets message passing flow both ways and improves all GNNs by ~3-5 points
+    (see the report). ``to_undirected`` is idempotent, so this is safe.
     """
+    from torch_geometric.utils import to_undirected
+
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(_MISSING_MSG.format(path=path))
-    return torch.load(path, weights_only=False)
+    data = torch.load(path, weights_only=False)
+    data.edge_index = to_undirected(data.edge_index, num_nodes=data.num_nodes)
+    return data
 
 
 def get_planetoid_graph(root: Path | str = PLANETOID_ROOT):
@@ -81,6 +91,26 @@ def get_planetoid_graph(root: Path | str = PLANETOID_ROOT):
     from torch_geometric.datasets import Planetoid
 
     return Planetoid(root=str(root), name="PubMed")[0]
+
+
+def get_lowlabel_graph(per_class: int = 20, seed: int = 42):
+    """Our processed graph, but with the training set reduced to a few labels.
+
+    Keeps the same features, graph, and val/test masks as :func:`get_graph`, and
+    only shrinks the **training** mask to ``per_class`` nodes per class (default
+    20 -> 60 total), drawn from the existing training nodes. This isolates the
+    effect of label scarcity on a single, consistent dataset (our preferred
+    low-label setting, replacing the external Planetoid split).
+    """
+    graph = get_graph().clone()
+    gen = torch.Generator().manual_seed(seed)
+    new_train = torch.zeros_like(graph.train_mask)
+    for c in range(int(graph.y.max()) + 1):
+        idx = ((graph.y == c) & graph.train_mask).nonzero(as_tuple=True)[0]
+        pick = idx[torch.randperm(len(idx), generator=gen)[:per_class]]
+        new_train[pick] = True
+    graph.train_mask = new_train
+    return graph
 
 
 def edge_homophily(graph=None) -> float:
