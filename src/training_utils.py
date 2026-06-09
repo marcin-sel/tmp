@@ -10,7 +10,15 @@ from __future__ import annotations
 import lightning as L
 import torch
 from lightning.pytorch.callbacks import EarlyStopping, ModelCheckpoint
-from sklearn.metrics import f1_score
+from sklearn.metrics import (
+    accuracy_score,
+    average_precision_score,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+from sklearn.preprocessing import label_binarize
 
 from src.config import TRAIN
 from src.datamodule import PubMedDataModule
@@ -93,14 +101,34 @@ def train_model(
 
 @torch.no_grad()
 def evaluate(module: NodeClassifier, graph) -> dict:
-    """Return accuracy and macro-F1 of ``module`` on each split of ``graph``."""
+    """Return accuracy, macro-F1 and probabilistic metrics on each split."""
     module.eval()
-    pred = module.model(graph.x, graph.edge_index).argmax(dim=1)
+    logits = module.model(graph.x, graph.edge_index)
+    proba = torch.softmax(logits, dim=1)
+    pred = logits.argmax(dim=1)
+    labels = list(range(logits.shape[1]))
     out = {}
     for split in ("train", "val", "test"):
         mask = getattr(graph, f"{split}_mask")
         y_true = graph.y[mask].cpu().numpy()
         y_pred = pred[mask].cpu().numpy()
-        out[f"{split}_acc"] = float((y_pred == y_true).mean())
+        y_proba = proba[mask].cpu().numpy()
+        y_true_bin = label_binarize(y_true, classes=labels)
+
+        out[f"{split}_acc"] = float(accuracy_score(y_true, y_pred))
         out[f"{split}_f1"] = float(f1_score(y_true, y_pred, average="macro"))
+        out[f"{split}_roc_auc"] = float(
+            roc_auc_score(
+                y_true, y_proba, average="macro", multi_class="ovo", labels=labels
+            )
+        )
+        out[f"{split}_average_precision"] = float(
+            average_precision_score(y_true_bin, y_proba, average="macro")
+        )
+        out[f"{split}_precision"] = float(
+            precision_score(y_true, y_pred, average="macro", zero_division=0)
+        )
+        out[f"{split}_recall"] = float(
+            recall_score(y_true, y_pred, average="macro", zero_division=0)
+        )
     return out
