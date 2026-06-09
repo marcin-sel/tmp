@@ -34,6 +34,7 @@ SEEDS = [0, 1, 2]
 # Hyperparameter search grid (used by src.tuning).
 HIDDEN_GRID = [16, 32, 64, 128]
 DROPOUT_GRID = [0.3, 0.5, 0.7]
+LAYERS_GRID = [1, 2, 3, 4]
 
 
 @dataclass(frozen=True)
