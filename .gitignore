@@ -1,0 +1,31 @@
+# Downloaded datasets (Cora etc.) — re-downloaded automatically, no need to commit
+/data/
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+
+# Lightning training artifacts
+lightning_logs/
+checkpoints/
+*.ckpt
+
+# Saved trained models (kept locally, not committed)
+models/
+
+# OS / editor cruft
+.DS_Store
+.vscode/
+.idea/
+
+# Intermediate report build artifact
+REPORT.html
+
+# Self-contained presentation for sharing (kept local)
+presentation_standalone.html
