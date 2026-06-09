@@ -1,0 +1,18 @@
+{
+  "dataset": "processed",
+  "num_layers": 2,
+  "class_weights": true,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "metrics": {
+    "gcn": {
+      "acc_mean": 0.8724363308541807,
+      "acc_std": 0.0008873121336501652,
+      "f1_mean": 0.8668611777592906,
+      "f1_std": 0.0010270103189791884
+    }
+  }
+}

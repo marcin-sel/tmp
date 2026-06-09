@@ -1,0 +1,15 @@
+{
+  "dataset": "lowlabel",
+  "methods": {
+    "GNNExplainer": {
+      "fidelity_pos": 0.8666666666666667,
+      "fidelity_neg": 0.0,
+      "important_edges": 41.733333333333334
+    },
+    "Random (baseline)": {
+      "fidelity_pos": 0.4,
+      "fidelity_neg": 0.13333333333333333,
+      "important_edges": 79828.33333333333
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "Experimental": [
+    "w-rat",
+    "w-effect",
+    "w-increas",
+    "w-streptozotocin",
+    "w-normal",
+    "w-nerv",
+    "w-kg",
+    "w-pathway",
+    "w-control",
+    "w-chang"
+  ],
+  "Type 1": [
+    "w-1",
+    "w-insulin",
+    "w-hypoglycemia",
+    "w-insulindepend",
+    "w-type",
+    "w-children",
+    "w-control",
+    "w-iddm",
+    "w-dure",
+    "w-patient"
+  ],
+  "Type 2": [
+    "w-2",
+    "w-glucos",
+    "w-fast",
+    "w-improv",
+    "w-oral",
+    "w-lt",
+    "w-conclus",
+    "w-1",
+    "w-p",
+    "w-random"
+  ]
+}

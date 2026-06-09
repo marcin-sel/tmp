@@ -1,0 +1,15 @@
+{
+  "dataset": "processed",
+  "methods": {
+    "GNNExplainer": {
+      "fidelity_pos": 0.8,
+      "fidelity_neg": 0.0,
+      "important_edges": 40.8
+    },
+    "Random (baseline)": {
+      "fidelity_pos": 0.3333333333333333,
+      "fidelity_neg": 0.5333333333333333,
+      "important_edges": 79781.2
+    }
+  }
+}
