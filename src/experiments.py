@@ -7,7 +7,7 @@ saves it to ``results/``. The gap between the baseline and the GNNs is the
 headline result (does the graph help?).
 
     poetry run python -m src.experiments
-    poetry run python -m src.experiments --class-weights
+    poetry run python -m src.experiments --dataset lowlabel --class-weights
 """
 
 from __future__ import annotations
@@ -19,11 +19,12 @@ from statistics import mean, pstdev
 import torch
 
 from src.config import DEFAULT_MODELS, SEEDS
-from src.data import PROJECT_ROOT, get_graph
+from src.data import PROJECT_ROOT, get_graph, get_lowlabel_graph
 from src.training_utils import evaluate, train_model
 
-# Datasets: our full 70/15/15 split.
-DATASETS = {"processed": get_graph}
+# Datasets: our full 70/15/15 split, or the same graph with only 60 training
+# labels (low-label regime on a single, consistent dataset).
+DATASETS = {"processed": get_graph, "lowlabel": get_lowlabel_graph}
 RESULTS_DIR = PROJECT_ROOT / "results"
 
 

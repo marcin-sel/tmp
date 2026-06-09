@@ -6,7 +6,7 @@ test set), then reports that configuration's test metrics. Also saves a heatmap
 of validation accuracy (hidden x dropout at the best depth), which shows how
 sensitive the model is to these choices.
 
-    poetry run python -m src.tuning --model gcn
+    poetry run python -m src.tuning --model gcn --dataset lowlabel
 """
 
 from __future__ import annotations
@@ -22,18 +22,18 @@ import numpy as np
 import seaborn as sns
 
 from src.config import DROPOUT_GRID, HIDDEN_GRID, LAYERS_GRID, TRAIN
-from src.data import PROJECT_ROOT, get_graph
+from src.data import PROJECT_ROOT, get_graph, get_lowlabel_graph
 from src.training_utils import evaluate, train_model
 
 FIGURES_DIR = PROJECT_ROOT / "figures"
-DATASETS = {"processed": get_graph}
+DATASETS = {"processed": get_graph, "lowlabel": get_lowlabel_graph}
 RESULTS_DIR = PROJECT_ROOT / "results"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Grid hyperparameter search.")
     parser.add_argument("--model", default="gcn")
-    parser.add_argument("--dataset", choices=list(DATASETS), default="processed")
+    parser.add_argument("--dataset", choices=list(DATASETS), default="lowlabel")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--lr", type=float, default=TRAIN.lr)
     parser.add_argument("--layers", nargs="+", type=int, default=LAYERS_GRID)

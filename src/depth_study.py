@@ -4,7 +4,7 @@ Trains a model at several depths (``num_layers``), each over a few seeds, and
 reports mean +/- std test accuracy plus a line plot. On a homophilous graph we
 expect a sweet spot around 2 layers and a drop for deeper models (over-smoothing).
 
-    poetry run python -m src.depth_study --model gcn
+    poetry run python -m src.depth_study --model gcn --dataset lowlabel
 """
 
 from __future__ import annotations
@@ -19,18 +19,18 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from src.config import SEEDS
-from src.data import PROJECT_ROOT, get_graph
+from src.data import PROJECT_ROOT, get_graph, get_lowlabel_graph
 from src.training_utils import evaluate, train_model
 
 FIGURES_DIR = PROJECT_ROOT / "figures"
 RESULTS_DIR = PROJECT_ROOT / "results"
-DATASETS = {"processed": get_graph}
+DATASETS = {"processed": get_graph, "lowlabel": get_lowlabel_graph}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Effect of network depth.")
     parser.add_argument("--model", default="gcn")
-    parser.add_argument("--dataset", choices=list(DATASETS), default="processed")
+    parser.add_argument("--dataset", choices=list(DATASETS), default="lowlabel")
     parser.add_argument("--layers", nargs="+", type=int, default=[1, 2, 3, 4])
     parser.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
     args = parser.parse_args()
