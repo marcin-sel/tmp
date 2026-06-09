@@ -82,8 +82,10 @@ def train_model(
     # class_weights is excluded from saved hyperparameters (it is a tensor), so
     # we re-supply it here; otherwise the loss's weight buffer would be missing
     # and the state_dict would not match.
+    # Load onto CPU so downstream full-graph inference (which keeps the graph on
+    # CPU) does not hit a device mismatch when training ran on a GPU.
     best = NodeClassifier.load_from_checkpoint(
-        checkpoint.best_model_path, class_weights=class_weights
+        checkpoint.best_model_path, class_weights=class_weights, map_location="cpu"
     )
     best.eval()
     return best
