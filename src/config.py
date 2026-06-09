@@ -32,8 +32,8 @@ DEFAULT_MODELS = ["mlp", "gcn", "gat", "sage"]
 SEEDS = [0, 1, 2]
 
 # Hyperparameter search grid (used by src.tuning).
-HIDDEN_GRID = [16, 32, 64, 128]
-DROPOUT_GRID = [0.3, 0.5, 0.7]
+HIDDEN_GRID = [8, 16, 32, 64, 128]
+DROPOUT_GRID = [0.1, 0.2, 0.3, 0.5]
 LAYERS_GRID = [1, 2, 3, 4]
 
 
