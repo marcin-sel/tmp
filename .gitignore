@@ -29,3 +29,6 @@ REPORT.html
 
 # Self-contained presentation for sharing (kept local)
 presentation_standalone.html
+
+# Slide deck source (kept local, not on GitHub)
+presentation.html
